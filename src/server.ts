@@ -831,9 +831,24 @@ export async function startServer(opts: StartOptions = {}) {
 
       if (path === "/api/pair" && req.method === "POST") {
         const body = await readBody(req);
-        const res = await pairing.pair(body?.pin, body?.name);
-        visitors.seen(peer, res ? "pair-ok" : "pair-fail");
-        return res ? new Response(JSON.stringify(res), { headers: { "content-type": "application/json", "set-cookie": tokenCookie(res.token) } }) : json({ error: "invalid pin" }, 401);
+        const clientIp = peer ? plainIp(peer) : "unknown";
+        const res = await pairing.pairWithLimit(body?.pin, body?.name, clientIp);
+        if (!res.ok) {
+          if (res.reason === "rate_limited") {
+            visitors.seen(peer, "pair-fail");
+            const retryAfter = Math.max(1, Math.ceil(res.retryAfterMs / 1000));
+            return new Response(JSON.stringify({ error: "too many pairing attempts", retryAfter }), {
+              status: 429,
+              headers: { "content-type": "application/json", "retry-after": String(retryAfter) },
+            });
+          }
+          visitors.seen(peer, "pair-fail");
+          return json({ error: "invalid pin" }, 401);
+        }
+        visitors.seen(peer, "pair-ok");
+        return new Response(JSON.stringify({ token: res.token, deviceId: res.deviceId }), {
+          headers: { "content-type": "application/json", "set-cookie": tokenCookie(res.token) },
+        });
       }
 
       if (path === "/api/apps" && req.method === "GET") {

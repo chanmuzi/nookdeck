@@ -2,6 +2,12 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { loadDevices, saveDevices, type Device, type UsbUndo } from "./config";
 
 export const MAX_FAILURES = 10;
+export const PAIR_IP_LOCKOUT_THRESHOLD = 5;
+export const PAIR_BASE_BACKOFF_MS = 1_000;
+export const PAIR_MAX_BACKOFF_MS = 300_000;
+export const PAIR_GLOBAL_LOCKOUT_MS = 60_000;
+const PAIR_IP_STATE_TTL_MS = 3_600_000;
+const PAIR_MAX_TRACKED_IPS = 512;
 /** A device token unused for this long stops working (the window slides on every connect). */
 export const TOKEN_TTL_MS = 365 * 24 * 3600_000;
 export const COOKIE_NAME = "pd_token";
@@ -51,29 +57,107 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb) && a.length === b.length;
 }
 
+export type PairAttemptResult =
+  | { ok: true; token: string; deviceId: string }
+  | { ok: false; reason: "invalid_pin" }
+  | { ok: false; reason: "rate_limited"; retryAfterMs: number };
+
+interface IpAttemptState {
+  failures: number;
+  blockedUntil: number;
+  lastAttemptAt: number;
+}
+
 export class Pairing {
   pin: string;
   failures = 0;
+  private globalBlockedUntil = 0;
+  private ipAttempts = new Map<string, IpAttemptState>();
 
   constructor(private onPinChange?: (pin: string) => void, initialPin?: string) {
     this.pin = initialPin ?? newPin();
   }
 
   regenerate(): string {
+    this.globalBlockedUntil = 0;
+    this.ipAttempts.clear();
+    return this.rotatePin();
+  }
+
+  private rotatePin(): string {
     this.pin = newPin();
     this.failures = 0;
     this.onPinChange?.(this.pin);
     return this.pin;
   }
 
-  /** Returns a new device + plaintext token on success, or null on a bad PIN. */
-  async pair(pin: unknown, name: unknown): Promise<{ token: string; deviceId: string } | null> {
-    if (typeof pin !== "string" || !safeEqual(pin, this.pin)) {
-      if (++this.failures >= MAX_FAILURES) this.regenerate();
-      return null;
+  private pruneStaleAttempts(now: number): void {
+    for (const [key, state] of this.ipAttempts) {
+      if (now - state.lastAttemptAt > PAIR_IP_STATE_TTL_MS && now >= state.blockedUntil) {
+        this.ipAttempts.delete(key);
+      }
     }
+  }
+
+  checkRateLimit(clientKey = "unknown", now = Date.now()): { allowed: boolean; retryAfterMs: number } {
+    const ipState = this.ipAttempts.get(clientKey);
+    const ipWait = ipState && now < ipState.blockedUntil ? ipState.blockedUntil - now : 0;
+    const globalWait = now < this.globalBlockedUntil ? this.globalBlockedUntil - now : 0;
+    const retryAfterMs = Math.max(ipWait, globalWait);
+    return { allowed: retryAfterMs === 0, retryAfterMs };
+  }
+
+  /** Attempts pairing with per-IP exponential backoff and global cooldown on repeated failures. */
+  async pairWithLimit(
+    pin: unknown,
+    name: unknown,
+    clientKey = "unknown",
+    now = Date.now(),
+  ): Promise<PairAttemptResult> {
+    this.pruneStaleAttempts(now);
+    const limit = this.checkRateLimit(clientKey, now);
+    if (!limit.allowed) {
+      return { ok: false, reason: "rate_limited", retryAfterMs: limit.retryAfterMs };
+    }
+
+    if (typeof pin !== "string" || !safeEqual(pin, this.pin)) {
+      const prev = this.ipAttempts.get(clientKey);
+      const nextIpFailures = (prev?.failures ?? 0) + 1;
+      const ipBlockedUntil =
+        nextIpFailures >= PAIR_IP_LOCKOUT_THRESHOLD
+          ? now + Math.min(PAIR_MAX_BACKOFF_MS, PAIR_BASE_BACKOFF_MS * 2 ** (nextIpFailures - PAIR_IP_LOCKOUT_THRESHOLD))
+          : 0;
+      // Delete + re-insert keeps Map insertion order fresh so eviction drops the stalest entry first
+      this.ipAttempts.delete(clientKey);
+      while (this.ipAttempts.size >= PAIR_MAX_TRACKED_IPS) {
+        const oldest = this.ipAttempts.keys().next().value;
+        if (oldest === undefined) break;
+        this.ipAttempts.delete(oldest);
+      }
+      this.ipAttempts.set(clientKey, {
+        failures: nextIpFailures,
+        blockedUntil: ipBlockedUntil,
+        lastAttemptAt: now,
+      });
+
+      if (++this.failures >= MAX_FAILURES) {
+        this.globalBlockedUntil = now + PAIR_GLOBAL_LOCKOUT_MS;
+        this.rotatePin();
+      }
+      return { ok: false, reason: "invalid_pin" };
+    }
+
     this.failures = 0;
-    return this.addDevice(name);
+    this.globalBlockedUntil = 0;
+    this.ipAttempts.delete(clientKey);
+    const created = await this.addDevice(name);
+    return { ok: true, ...created };
+  }
+
+  /** Returns a new device + plaintext token on success, or null on a bad PIN or active rate limit. */
+  async pair(pin: unknown, name: unknown, clientKey = "unknown", now = Date.now()): Promise<{ token: string; deviceId: string } | null> {
+    const res = await this.pairWithLimit(pin, name, clientKey, now);
+    return res.ok ? { token: res.token, deviceId: res.deviceId } : null;
   }
 
   /**
