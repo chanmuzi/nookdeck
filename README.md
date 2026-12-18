@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://macgrove.app/apps/nookdeck"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="263" height="32" /></a>
+  <a href="https://macgrove.app/apps/nookdeck"><picture><source media="(prefers-color-scheme: light)" srcset="https://macgrove.app/badge/nookdeck.svg?theme=light"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="256" height="58" /></picture></a>
 </p>
 
 Turn an old phone or tablet into a Stream Deck-style control panel and dashboard for your Mac, Windows PC or Linux computer.
@@ -317,7 +317,7 @@ Register it once, with the path the installer used:
 
 Add `--port N` after `mcp` if the agent does not use port 7420, and `--scope user` before `nookdeck` to make it available in every project. Check it with `claude mcp list`.
 
-Tools: `get_layout`, `add_page`, `add_item`, `update_item`, `move_item`, `resize_item`, `remove_item`, `update_page`, `remove_page`, `set_theme`, `list_apps`, `list_widgets`, `search_icons`, `preview_changes`, `undo`. Every change goes through the same validation as the management page and can be undone. The [layout skill](docs/skills/nookdeck-layout/SKILL.md) describes the schema to the assistant.
+Tools: `get_layout`, `add_page`, `add_item`, `update_item`, `move_item`, `resize_item`, `remove_item`, `update_page`, `remove_page`, `set_theme`, `list_apps`, `list_widgets`, `search_icons`, `preview_changes`, `undo`, `ask_on_phone`, `notify_phone`. Every change goes through the same validation as the management page and can be undone. The [layout skill](docs/skills/nookdeck-layout/SKILL.md) describes the schema to the assistant.
 
 ## Security
 

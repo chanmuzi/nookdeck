@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://macgrove.app/apps/nookdeck"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="263" height="32" /></a>
+  <a href="https://macgrove.app/apps/nookdeck"><picture><source media="(prefers-color-scheme: light)" srcset="https://macgrove.app/badge/nookdeck.svg?theme=light"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="256" height="58" /></picture></a>
 </p>
 
 把旧手机或平板变成 Stream Deck 风格的控制面板和仪表盘，用来控制你的 Mac、Windows 或 Linux 电脑。
@@ -301,7 +301,7 @@ Nookdeck 自带 MCP 服务器，因此 Claude Code（或任何 MCP 客户端）�
 
 如果 agent 没有使用 7420 端口，在 `mcp` 后加上 `--port N`；在 `nookdeck` 前加上 `--scope user` 可让它在所有项目中可用。用 `claude mcp list` 检查。
 
-工具：`get_layout`、`add_page`、`add_item`、`update_item`、`move_item`、`resize_item`、`remove_item`、`update_page`、`remove_page`、`set_theme`、`list_apps`、`list_widgets`、`search_icons`、`preview_changes`、`undo`。每次更改都经过与管理页面相同的校验，并且可以撤销。[布局 skill](docs/skills/nookdeck-layout/SKILL.md) 向助手描述了数据结构。
+工具：`get_layout`、`add_page`、`add_item`、`update_item`、`move_item`、`resize_item`、`remove_item`、`update_page`、`remove_page`、`set_theme`、`list_apps`、`list_widgets`、`search_icons`、`preview_changes`、`undo`、`ask_on_phone`、`notify_phone`。每次更改都经过与管理页面相同的校验，并且可以撤销。[布局 skill](docs/skills/nookdeck-layout/SKILL.md) 向助手描述了数据结构。
 
 ## 安全
 

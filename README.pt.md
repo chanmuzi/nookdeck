@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://macgrove.app/apps/nookdeck"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="263" height="32" /></a>
+  <a href="https://macgrove.app/apps/nookdeck"><picture><source media="(prefers-color-scheme: light)" srcset="https://macgrove.app/badge/nookdeck.svg?theme=light"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="256" height="58" /></picture></a>
 </p>
 
 Transforme um celular ou tablet antigo em um painel de controle no estilo Stream Deck e em um painel de monitoramento para o seu Mac, PC com Windows ou computador Linux.
@@ -317,7 +317,7 @@ Registre uma vez, com o caminho que o instalador usou:
 
 Acrescente `--port N` depois de `mcp` se o agente não usar a porta 7420, e `--scope user` antes de `nookdeck` para deixá-lo disponível em todos os projetos. Confira com `claude mcp list`.
 
-Ferramentas: `get_layout`, `add_page`, `add_item`, `update_item`, `move_item`, `resize_item`, `remove_item`, `update_page`, `remove_page`, `set_theme`, `list_apps`, `list_widgets`, `search_icons`, `preview_changes`, `undo`. Toda mudança passa pela mesma validação da página de gerenciamento e pode ser desfeita. A [skill de layout](docs/skills/nookdeck-layout/SKILL.md) descreve o esquema para o assistente.
+Ferramentas: `get_layout`, `add_page`, `add_item`, `update_item`, `move_item`, `resize_item`, `remove_item`, `update_page`, `remove_page`, `set_theme`, `list_apps`, `list_widgets`, `search_icons`, `preview_changes`, `undo`, `ask_on_phone`, `notify_phone`. Toda mudança passa pela mesma validação da página de gerenciamento e pode ser desfeita. A [skill de layout](docs/skills/nookdeck-layout/SKILL.md) descreve o esquema para o assistente.
 
 ## Segurança
 

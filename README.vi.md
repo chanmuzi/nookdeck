@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://macgrove.app/apps/nookdeck"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="263" height="32" /></a>
+  <a href="https://macgrove.app/apps/nookdeck"><picture><source media="(prefers-color-scheme: light)" srcset="https://macgrove.app/badge/nookdeck.svg?theme=light"><img src="https://macgrove.app/badge/nookdeck.svg" alt="Featured on MacGrove" width="256" height="58" /></picture></a>
 </p>
 
 Biến điện thoại hoặc máy tính bảng cũ thành bảng điều khiển kiểu Stream Deck và màn hình theo dõi cho Mac, PC Windows hoặc máy Linux.
@@ -316,7 +316,7 @@ Nookdeck có sẵn MCP server, nên Claude Code (hoặc client MCP bất kỳ) s
 
 Thêm `--port N` sau `mcp` nếu agent không chạy ở cổng 7420, và `--scope user` trước `nookdeck` để dùng được trong mọi project. Kiểm tra bằng `claude mcp list`.
 
-Các tool: `get_layout`, `add_page`, `add_item`, `update_item`, `move_item`, `resize_item`, `remove_item`, `update_page`, `remove_page`, `set_theme`, `list_apps`, `list_widgets`, `search_icons`, `preview_changes`, `undo`. Mọi thay đổi đều qua cùng bước kiểm tra như trang quản lý và hoàn tác được. [Layout skill](docs/skills/nookdeck-layout/SKILL.md) mô tả schema cho trợ lý.
+Các tool: `get_layout`, `add_page`, `add_item`, `update_item`, `move_item`, `resize_item`, `remove_item`, `update_page`, `remove_page`, `set_theme`, `list_apps`, `list_widgets`, `search_icons`, `preview_changes`, `undo`, `ask_on_phone`, `notify_phone`. Mọi thay đổi đều qua cùng bước kiểm tra như trang quản lý và hoàn tác được. [Layout skill](docs/skills/nookdeck-layout/SKILL.md) mô tả schema cho trợ lý.
 
 ## Bảo mật
 
