@@ -269,4 +269,70 @@ describe("tools against a real (temp) agent", () => {
     expect((await (await fetch(`${b}/api/layout`)).json() as any).pages[0].name).not.toBe("Renamed");
     solo.stop();
   });
+
+  test("notify_phone and ask_on_phone: no phone, connected phone answer, release, validation", async () => {
+    // Validation errors
+    expect((await call("notify_phone", { title: "  " })).isError).toBe(true);
+    expect((await call("ask_on_phone", {})).isError).toBe(true);
+
+    // No phone connected
+    const queued = await call("notify_phone", { title: "Build done", body: "All green", level: "info" });
+    expect(queued.isError).toBeUndefined();
+    expect(queued.text).toContain("queued");
+
+    const noPhone = await call("ask_on_phone", { question: "Deploy?", options: ["Yes", "No"] });
+    expect(noPhone.isError).toBeUndefined();
+    expect(JSON.parse(noPhone.text)).toMatchObject({ status: "no_phone", answers: null });
+
+    // Pair and connect a phone over WebSocket
+    const base = `http://127.0.0.1:${app.port}`;
+    const tok = ((await (await fetch(`${base}/api/pair`, { method: "POST", body: JSON.stringify({ pin: "222222" }) })).json()) as any).token;
+    const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws?token=${tok}`);
+    const msgs: any[] = [];
+    const waiters: Array<() => void> = [];
+    ws.onmessage = (e) => { msgs.push(JSON.parse(String(e.data))); waiters.forEach((w) => w()); };
+    const next = (pred: (m: any) => boolean, ms = 3000) => new Promise<any>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("ws timeout")), ms);
+      const check = () => { const i = msgs.findIndex(pred); if (i >= 0) { clearTimeout(t); resolve(msgs.splice(i, 1)[0]); return true; } return false; };
+      if (check()) return;
+      const w = () => { if (check()) waiters.splice(waiters.indexOf(w), 1); };
+      waiters.push(w);
+    });
+    await next((m) => m.type === "layout");
+
+    // notify_phone delivers to the connected phone with source "mcp"
+    const sent = await call("notify_phone", { title: "Tests passed", body: "42/42", level: "warn", ttl: 30 });
+    expect(sent.isError).toBeUndefined();
+    expect(sent.text).toContain("1 phone connected");
+    const noteMsg = await next((m) => m.type === "notify" && m.notification?.title === "Tests passed");
+    expect(noteMsg.notification).toMatchObject({ title: "Tests passed", body: "42/42", level: "warn", source: "mcp" });
+
+    // ask_on_phone (single-question shorthand with string options) -> answered on phone
+    const askP = call("ask_on_phone", { question: "Ship v0.8?", header: "Release", options: ["Ship it", "Wait"], project: "nookdeck", timeoutSec: 30 });
+    const qMsg = await next((m) => m.type === "question");
+    expect(qMsg.request).toMatchObject({
+      source: "mcp",
+      project: "nookdeck",
+      questions: [{ question: "Ship v0.8?", header: "Release", options: [{ label: "Ship it" }, { label: "Wait" }] }],
+    });
+    ws.send(JSON.stringify({ type: "question-answer", reqId: "q1", id: qMsg.request.id, answers: { "Ship v0.8?": "Ship it" } }));
+    const answered = await askP;
+    expect(answered.isError).toBeUndefined();
+    expect(JSON.parse(answered.text)).toEqual({ status: "answered", answers: { "Ship v0.8?": "Ship it" } });
+
+    // ask_on_phone (multi-question array) -> released back to terminal
+    const relP = call("ask_on_phone", {
+      questions: [{ question: "Pick target", options: [{ label: "macOS", description: "dmg" }, { label: "Linux" }] }],
+      cwd: "/tmp/demo-app",
+      timeoutSec: 30,
+    });
+    const qMsg2 = await next((m) => m.type === "question");
+    expect(qMsg2.request).toMatchObject({ source: "mcp", project: "demo-app" });
+    ws.send(JSON.stringify({ type: "question-answer", reqId: "q2", id: qMsg2.request.id, release: true }));
+    const released = await relP;
+    expect(released.isError).toBeUndefined();
+    expect(JSON.parse(released.text)).toMatchObject({ status: "released", answers: null });
+
+    ws.close();
+  });
 });

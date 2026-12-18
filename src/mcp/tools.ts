@@ -29,6 +29,12 @@ export class AgentApi {
   catalog(): Promise<any> { return this.call("/api/icons/catalog"); }
   history() { return this.call("/api/layout/history"); }
   undo(): Promise<{ ok: boolean; layout: Layout }> { return this.call("/api/layout/undo", { method: "POST", body: "{}" }); }
+  askPhone(body: { questions: any[]; project?: string; cwd?: string; timeoutSec?: number }): Promise<{ status: string; answers: Record<string, string> | null }> {
+    return this.call("/api/questions", { method: "POST", body: JSON.stringify(body) });
+  }
+  notifyPhone(body: { title: string; body?: string; level?: "info" | "warn" | "alert"; ttl?: number; source?: string }): Promise<{ ok: boolean; id: string; phones?: number }> {
+    return this.call("/api/notify", { method: "POST", body: JSON.stringify(body) });
+  }
 }
 
 export interface ToolDef { name: string; description: string; inputSchema: Record<string, unknown> }
@@ -52,6 +58,34 @@ export const TOOLS: ToolDef[] = [
   { name: "set_theme", description: `Merge theme fields (${THEME_KEYS.join(", ")}). null removes a field; replace:true starts from an empty theme.`, inputSchema: obj({ theme: { type: "object" }, replace: { type: "boolean" } }, ["theme"]) },
   { name: "preview_changes", description: "Dry run: apply one or more operations to the current layout WITHOUT saving and show the resulting ASCII grid. Call it before saving anything non-trivial.", inputSchema: obj({ operations: { type: "array", description: "[{tool: 'add_item'|'move_item'|..., args: {...}}]", items: { type: "object" } } }, ["operations"]) },
   { name: "undo", description: "Revert the last saved layout change (up to 50 are kept). Phones update immediately.", inputSchema: obj({}) },
+  {
+    name: "ask_on_phone",
+    description: "Show a multiple-choice question card on the connected phone and wait for the user's reply (the user can also type a custom answer or hand it back to the terminal). Pass either a single question (`question` + `options`) or `questions` (1-4 items).",
+    inputSchema: obj({
+      question: { type: "string", description: "Single question text (shorthand when asking 1 question)" },
+      header: { type: "string", description: "Short badge label for a single question (max 40 chars)" },
+      options: { type: "array", description: "Choices for a single question: strings or {label, description?} objects (1-12 items)" },
+      multiSelect: { type: "boolean", description: "Allow selecting multiple options for a single question" },
+      questions: {
+        type: "array",
+        description: "1-4 questions, each {question, header?, multiSelect?, options: (string | {label, description?})[]}",
+        items: { type: "object" },
+      },
+      project: { type: "string", description: "Short label shown as the card subtitle (e.g. project or tool name)" },
+      cwd: { type: "string", description: "Working directory (used to infer project name when project is omitted)" },
+      timeoutSec: { type: "integer", description: "Seconds to wait for an answer (5-590, default 180)" },
+    }),
+  },
+  {
+    name: "notify_phone",
+    description: "Send a notification banner to connected phones (also stored in the Notifications widget).",
+    inputSchema: obj({
+      title: { type: "string", description: "Notification headline" },
+      body: { type: "string", description: "Optional detail text" },
+      level: { enum: ["info", "warn", "alert"], description: "Visual severity (default info)" },
+      ttl: { type: "integer", description: "Optional auto-expire time in seconds" },
+    }, ["title"]),
+  },
 ];
 
 export interface ToolResult { text: string; isError?: boolean }
@@ -106,6 +140,54 @@ export async function callTool(api: AgentApi, name: string, args: Record<string,
     if (name === "undo") {
       const r = await api.undo();
       return ok(`Undone. Current layout:\n\n${layoutGrid(r.layout)}`);
+    }
+    if (name === "ask_on_phone") {
+      const normOptions = (raw: unknown) =>
+        Array.isArray(raw) ? raw.map((o) => (typeof o === "string" ? { label: o } : o)) : raw;
+      const normQuestion = (q: any) => (q && typeof q === "object" && !Array.isArray(q) ? { ...q, options: normOptions(q.options) } : q);
+      let questions: any[];
+      if (Array.isArray(args.questions)) {
+        questions = args.questions.map(normQuestion);
+      } else if (typeof args.question === "string" && args.question.trim()) {
+        questions = [normQuestion({
+          question: args.question,
+          ...(typeof args.header === "string" ? { header: args.header } : {}),
+          ...(args.multiSelect ? { multiSelect: true } : {}),
+          options: args.options,
+        })];
+      } else {
+        return err('provide either "question" + "options" or a "questions" array');
+      }
+      const res = await api.askPhone({
+        questions,
+        ...(typeof args.project === "string" && args.project.trim() ? { project: args.project.trim() } : {}),
+        ...(typeof args.cwd === "string" && args.cwd.trim() ? { cwd: args.cwd.trim() } : {}),
+        ...(typeof args.timeoutSec === "number" && Number.isFinite(args.timeoutSec) ? { timeoutSec: args.timeoutSec } : {}),
+      });
+      if (res.status === "answered" && res.answers) {
+        return ok(JSON.stringify({ status: "answered", answers: res.answers }, null, 2));
+      }
+      const reason: Record<string, string> = {
+        no_phone: "No phone is currently connected to Nookdeck. Ask the user directly instead.",
+        released: "The user handed the question back to the terminal. Ask the user directly instead.",
+        timeout: "Timed out waiting for a reply on the phone. Ask the user directly instead.",
+        cancelled: "The question request was cancelled.",
+      };
+      return ok(JSON.stringify({ status: res.status, answers: null, message: reason[res.status] ?? "No answer received from the phone." }, null, 2));
+    }
+    if (name === "notify_phone") {
+      const title = typeof args.title === "string" ? args.title.trim() : "";
+      if (!title) return err("title is required");
+      const res = await api.notifyPhone({
+        title,
+        ...(typeof args.body === "string" && args.body ? { body: args.body } : {}),
+        ...(args.level ? { level: args.level } : {}),
+        ...(typeof args.ttl === "number" && Number.isFinite(args.ttl) ? { ttl: args.ttl } : {}),
+        source: "mcp",
+      });
+      const n = typeof res.phones === "number" ? res.phones : undefined;
+      if (n === 0) return ok(`Notification queued (id: ${res.id}). No phone is connected right now; it will appear when a phone reconnects.`);
+      return ok(`Notification sent (id: ${res.id}${n !== undefined ? `, ${n} phone${n === 1 ? "" : "s"} connected` : ""}).`);
     }
     if (name === "preview_changes") {
       const ops = args.operations;

@@ -1136,6 +1136,18 @@ export async function startServer(opts: StartOptions = {}) {
         return json({ answers: await questions.request(input, req.signal) });
       }
 
+      // Local MCP / management clients ask a question directly on the phone and wait for the reply.
+      if (path === "/api/questions" && req.method === "POST") {
+        const denied = await guardLocal(server, req);
+        if (denied) return denied;
+        const body = await readBody(req);
+        const input = parseQuestionInput(body && typeof body === "object" && !Array.isArray(body) ? { source: "mcp", ...body } : body);
+        if ("error" in input) return json({ error: input.error }, 400);
+        const rawSec = body?.timeoutSec;
+        const timeoutMs = typeof rawSec === "number" && Number.isFinite(rawSec) ? Math.max(5, Math.min(590, rawSec)) * 1000 : 180_000;
+        return json(await questions.requestDetailed(input, req.signal, timeoutMs));
+      }
+
       // busy / idle / waiting as the tools themselves report it (Grok hooks, the OpenCode 1.x plugin)
       if (path === "/api/hooks/state" && req.method === "POST") {
         const denied = await guardLocal(server, req, { hook: true });
@@ -1630,8 +1642,9 @@ export async function startServer(opts: StartOptions = {}) {
         const b = await readBody(req);
         if (typeof b?.title !== "string" || !b.title.trim()) return json({ error: "title is required" }, 400);
         if (b.level !== undefined && !["info", "warn", "alert"].includes(b.level)) return json({ error: "level must be info, warn or alert" }, 400);
-        const n = addNote({ title: b.title.trim(), body: typeof b.body === "string" ? b.body : undefined, level: b.level, ttl: Number(b.ttl) || undefined, source: "webhook" });
-        return json({ ok: true, id: n.id });
+        const source = b.source === "mcp" && isLocalPeer(server, req) ? "mcp" : "webhook";
+        const n = addNote({ title: b.title.trim(), body: typeof b.body === "string" ? b.body : undefined, level: b.level, ttl: Number(b.ttl) || undefined, source });
+        return json({ ok: true, id: n.id, phones: sockets.size });
       }
       const gotoRoute = path.match(/^\/api\/goto\/([^/]+)$/);
       if (gotoRoute && req.method === "POST") {

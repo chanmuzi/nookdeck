@@ -32,9 +32,9 @@ function beep() {
   }
 }
 
-const SOURCE_NAME: { [k: string]: string } = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' }
-const SOURCE_MARK: { [k: string]: string } = { claude: 'C', codex: 'X', opencode: 'O' }
-const SOURCE_COLOR: { [k: string]: string } = { claude: '#d97757', codex: '#e5e7eb', opencode: '#38bdf8' }
+const SOURCE_NAME: { [k: string]: string } = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', mcp: 'MCP' }
+const SOURCE_MARK: { [k: string]: string } = { claude: 'C', codex: 'X', opencode: 'O', mcp: 'M' }
+const SOURCE_COLOR: { [k: string]: string } = { claude: '#d97757', codex: '#e5e7eb', opencode: '#38bdf8', mcp: '#22d3ee' }
 
 /** Look ported from Knowns UI Pro permission-request (autonomy/permission-request.tsx + autonomy-utils.ts: RISK_LABEL). The once/session/always scope choice is removed on purpose: only Deny / Allow. */
 const RISK_LABEL: { [k: string]: string } = { low: 'Low risk', medium: 'Medium risk', high: 'High risk' }

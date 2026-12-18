@@ -19,7 +19,7 @@ export async function handleMessage(api: AgentApi, msg: Msg): Promise<object | u
         protocolVersion: SUPPORTED.includes(want) ? want : SUPPORTED[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "nookdeck", version: VERSION },
-        instructions: "Arrange the Nookdeck deck. Call get_layout first, use preview_changes before saving, and undo reverts the last change.",
+        instructions: "Arrange the Nookdeck deck (call get_layout first, use preview_changes before saving, undo reverts the last change), or interact with the connected phone using ask_on_phone and notify_phone.",
       });
     }
     case "ping": return ok({});

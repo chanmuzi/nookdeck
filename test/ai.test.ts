@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fetchClaudeQuota, parseCredentials, parseUsage, readClaudeToken, tokenFingerprint, TOKEN_EXPIRED, UNAUTHORIZED_BACKOFF_MS } from "../src/ai/claude";
 import { fetchCodexQuota, parseLatestRateLimits, toQuotaWindows } from "../src/ai/codex";
-import { fetchAntigravityQuota, parseAgyUsage } from "../src/ai/antigravity";
+import { AgyAuthRequired, fetchAntigravityQuota, parseAgyUsage, resetAgyBackoff } from "../src/ai/antigravity";
 import { claudeNeedsInput, codexNeedsInput, decodeProjectDir, listSessions, projectName, sessionState, summarizeClaudeTail, summarizeCodex } from "../src/ai/sessions";
 import { AiHub } from "../src/ai";
 import { windowLabel } from "../src/ai/types";
@@ -184,7 +184,7 @@ describe("antigravity", () => {
       { name: "Claude and GPT models", buckets: [{ id: "cg-5h", name: "Five Hour Limit Remaining", window: "5h", remaining_fraction: 0.25 }] },
     ] } },
   });
-  test("parses buckets (remaining -> used)", () => {
+  test("parses buckets (remaining -> used) and top-level groups", () => {
     const w = parseAgyUsage(JSON_OUT);
     expect(w.map((x) => [x.id, x.label, x.usedPercent])).toEqual([
       ["gemini-weekly", "Gemini · 7 days", 10],
@@ -192,6 +192,8 @@ describe("antigravity", () => {
       ["cg-5h", "Claude/GPT · 5 hours", 75],
     ]);
     expect(w[0]!.windowMinutes).toBe(10080);
+    const direct = parseAgyUsage(JSON.stringify({ groups: [{ name: "Gemini Models", buckets: [{ id: "g-5h", name: "Five Hour Limit Remaining", window: "5h", remaining_fraction: 0.4 }] }] }));
+    expect(direct).toMatchObject([{ id: "g-5h", label: "Gemini · 5 hours", usedPercent: 60 }]);
   });
   test("falls back to the tab separated response", () => {
     const resp = "Gemini Models\tWeekly Limit Remaining\t80%\t2026-11-21T04:53:28Z\nGemini Models\tFive Hour Limit Remaining\t100%\t2026-11-17T14:57:18Z\n";
@@ -199,13 +201,40 @@ describe("antigravity", () => {
     expect(w.map((x) => [x.label, x.usedPercent])).toEqual([["Gemini · 7 days", 20], ["Gemini · 5 hours", 0]]);
     expect(parseAgyUsage("not json")).toEqual([]);
   });
-  test("fetch: no binary, failure, success", async () => {
+  test("fetch: prefers `agy usage --json`, falls back on older CLI, skips fallback on timeout or auth error", async () => {
+    resetAgyBackoff();
     expect((await fetchAntigravityQuota(async () => "", 1, null)).error).toContain("was not found");
-    expect((await fetchAntigravityQuota(async () => { throw new Error("timed out"); }, 1, "/x/agy")).error).toContain("timed out");
-    let argv: string[] = [];
-    const ok = await fetchAntigravityQuota(async (a) => { argv = a; return JSON_OUT; }, 1, "/x/agy");
-    expect(argv).toEqual(["/x/agy", "-p", "/usage", "--output-format", "json"]);
+
+    // Timeout: no retry with legacy command
+    const timeoutCalls: string[][] = [];
+    expect((await fetchAntigravityQuota(async (a) => { timeoutCalls.push(a); throw new Error("agy timed out after 20s"); }, 1, "/x/agy")).error).toContain("timed out");
+    expect(timeoutCalls).toEqual([["/x/agy", "usage", "--json"]]);
+
+    // Primary `agy usage --json` succeeds
+    const okCalls: string[][] = [];
+    const ok = await fetchAntigravityQuota(async (a) => { okCalls.push(a); return JSON_OUT; }, 1, "/x/agy");
+    expect(okCalls).toEqual([["/x/agy", "usage", "--json"]]);
     expect(ok.windows.length).toBe(3);
+
+    // Older agy rejects `usage --json`: falls back to `-p /usage --output-format json`
+    const fbCalls: string[][] = [];
+    const fb = await fetchAntigravityQuota(async (a) => {
+      fbCalls.push(a);
+      if (a[1] === "usage") throw new Error("unknown command: usage");
+      return JSON_OUT;
+    }, 1, "/x/agy");
+    expect(fbCalls).toEqual([
+      ["/x/agy", "usage", "--json"],
+      ["/x/agy", "-p", "/usage", "--output-format", "json"],
+    ]);
+    expect(fb.windows.length).toBe(3);
+
+    // Auth required: backs off immediately without fallback
+    const authCalls: string[][] = [];
+    const auth = await fetchAntigravityQuota(async (a) => { authCalls.push(a); throw new AgyAuthRequired(); }, 1000, "/x/agy");
+    expect(authCalls).toEqual([["/x/agy", "usage", "--json"]]);
+    expect(auth.error).toContain("not signed in");
+    resetAgyBackoff();
   });
 });
 

@@ -13,12 +13,14 @@ export const QUESTION_TIMEOUT_MS = 590_000;
 export const AWAY_IDLE_SECONDS = 60;
 const TEXT_MAX = 500;
 
+export type QuestionSource = "claude" | "opencode" | "mcp";
+
 export interface QuestionOption { label: string; description?: string }
 export interface Question { question: string; header?: string; options: QuestionOption[]; multiSelect?: boolean }
 export interface QuestionRequest {
   id: string;
-  /** Who asks: Claude Code (default) or the OpenCode plugin. */
-  source?: "claude" | "opencode";
+  /** Who asks: Claude Code (default), the OpenCode plugin, or an MCP client. */
+  source?: QuestionSource;
   project: string;
   sessionId?: string;
   questions: Question[];
@@ -29,8 +31,8 @@ export type Answers = Record<string, string>;
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** Validates what the hook posts: {sessionId?, cwd?, questions[1-4]}. Trims every text. */
-export function parseQuestionInput(body: any): { questions: Question[]; sessionId?: string; cwd?: string; source?: "claude" | "opencode" } | { error: string } {
+/** Validates what a hook or MCP client posts: {sessionId?, cwd?, project?, source?, questions[1-4]}. Trims every text. */
+export function parseQuestionInput(body: any): { questions: Question[]; sessionId?: string; cwd?: string; project?: string; source?: QuestionSource } | { error: string } {
   if (!isObj(body)) return { error: "body must be an object" };
   const qs = body.questions;
   if (!Array.isArray(qs) || qs.length < 1 || qs.length > 4) return { error: "questions must have 1-4 items" };
@@ -51,7 +53,9 @@ export function parseQuestionInput(body: any): { questions: Question[]; sessionI
     }
     questions.push({ question: q.question.slice(0, 1000), ...(typeof q.header === "string" && q.header ? { header: q.header.slice(0, 40) } : {}), options, ...(q.multiSelect ? { multiSelect: true } : {}) });
   }
-  return { questions, ...(body.source === "opencode" ? { source: "opencode" as const } : {}), ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}), ...(typeof body.cwd === "string" ? { cwd: body.cwd } : {}) };
+  const source: QuestionSource | undefined = body.source === "opencode" || body.source === "mcp" ? body.source : undefined;
+  const project = typeof body.project === "string" && body.project.trim() ? body.project.trim().slice(0, 80) : undefined;
+  return { questions, ...(source ? { source } : {}), ...(project ? { project } : {}), ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}), ...(typeof body.cwd === "string" ? { cwd: body.cwd } : {}) };
 }
 
 /**
@@ -91,6 +95,7 @@ export function validateAnswers(questions: Question[], answers: unknown, other: 
 }
 
 export type QuestionEnd = "answered" | "released" | "timeout" | "cancelled";
+export type QuestionResult = { answers: Answers | null; status: "no_phone" | QuestionEnd };
 
 export interface QuestionHooks {
   hasPhones: () => boolean;
@@ -100,27 +105,32 @@ export interface QuestionHooks {
 
 interface Pending {
   req: QuestionRequest;
-  hint: WaitingHint;
+  hint?: WaitingHint;
   settle: (a: Answers | null, how: QuestionEnd) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
-/** Pending questions from Claude Code. First answer wins; a release, timeout or closed hook gives null (Claude asks in the terminal). */
+/** Pending questions from Claude Code, OpenCode, or MCP clients. First answer wins; a release, timeout or closed client gives null. */
 export class QuestionBroker {
   private pending = new Map<string, Pending>();
   constructor(private hooks: QuestionHooks, private timeoutMs = QUESTION_TIMEOUT_MS) {}
 
-  request(input: { questions: Question[]; sessionId?: string; cwd?: string; source?: "claude" | "opencode" }, signal?: AbortSignal): Promise<Answers | null> {
-    if (!this.hooks.hasPhones()) return Promise.resolve(null);
+  requestDetailed(
+    input: { questions: Question[]; sessionId?: string; cwd?: string; project?: string; source?: QuestionSource },
+    signal?: AbortSignal,
+    timeoutMs?: number,
+  ): Promise<QuestionResult> {
+    if (!this.hooks.hasPhones()) return Promise.resolve({ answers: null, status: "no_phone" });
     const now = Date.now();
+    const waitMs = timeoutMs !== undefined ? Math.max(1000, Math.min(QUESTION_TIMEOUT_MS, Math.round(timeoutMs))) : this.timeoutMs;
     const req: QuestionRequest = {
       id: randomBytes(8).toString("hex"),
       ...(input.source && input.source !== "claude" ? { source: input.source } : {}),
-      project: input.cwd ? projectName(input.cwd) : input.source ?? "claude",
+      project: input.project || (input.cwd ? projectName(input.cwd) : input.source ?? "claude"),
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
       questions: input.questions,
       createdAt: now,
-      expiresAt: now + this.timeoutMs,
+      expiresAt: now + waitMs,
     };
     return new Promise((resolve) => {
       const finish = (a: Answers | null, how: QuestionEnd) => {
@@ -129,13 +139,18 @@ export class QuestionBroker {
         clearTimeout(p.timer);
         this.pending.delete(req.id);
         this.hooks.resolved(req.id, how);
-        resolve(a);
+        resolve({ answers: a, status: how });
       };
-      const timer = setTimeout(() => finish(null, "timeout"), this.timeoutMs);
-      this.pending.set(req.id, { req, hint: { source: input.source ?? "claude", sessionId: input.sessionId, cwd: input.cwd }, settle: finish, timer });
+      const timer = setTimeout(() => finish(null, "timeout"), waitMs);
+      const hint: WaitingHint | undefined = input.source === "mcp" ? undefined : { source: input.source ?? "claude", sessionId: input.sessionId, cwd: input.cwd };
+      this.pending.set(req.id, { req, ...(hint ? { hint } : {}), settle: finish, timer });
       signal?.addEventListener("abort", () => finish(null, "cancelled"), { once: true });
       this.hooks.notify(req);
     });
+  }
+
+  request(input: { questions: Question[]; sessionId?: string; cwd?: string; project?: string; source?: QuestionSource }, signal?: AbortSignal, timeoutMs?: number): Promise<Answers | null> {
+    return this.requestDetailed(input, signal, timeoutMs).then((r) => r.answers);
   }
 
   /** Validates and settles. Returns an error message for a bad answer (the question stays open), or null when it was taken. */
@@ -157,7 +172,7 @@ export class QuestionBroker {
   }
 
   list(): QuestionRequest[] { return [...this.pending.values()].map((p) => p.req); }
-  hints(): WaitingHint[] { return [...this.pending.values()].map((p) => p.hint); }
+  hints(): WaitingHint[] { return [...this.pending.values()].flatMap((p) => (p.hint ? [p.hint] : [])); }
   get size() { return this.pending.size; }
   clear() { for (const p of [...this.pending.values()]) p.settle(null, "cancelled"); }
 }

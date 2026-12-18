@@ -77,9 +77,9 @@ function windowOf(text: string): { label: string; minutes: number } | undefined 
 }
 
 /**
- * Parses `agy -p /usage --output-format json`. Primary source: command.data.groups[].buckets[]
- * ({id, name, window, remaining_fraction, reset_time}); fallback: the tab separated `response` text
- * (group, name, "NN%", ISO time) where NN is the REMAINING percent.
+ * Parses `agy usage --json` (agy 1.5.22+) or legacy `agy -p /usage --output-format json`.
+ * Primary source: command.data.groups[].buckets[] ({id, name, window, remaining_fraction, reset_time});
+ * fallback: the tab separated `response` text (group, name, "NN%", ISO time) where NN is the REMAINING percent.
  */
 export function parseAgyUsage(stdout: string): QuotaWindow[] {
   let o: any;
@@ -89,7 +89,7 @@ export function parseAgyUsage(stdout: string): QuotaWindow[] {
     return [];
   }
   const out: QuotaWindow[] = [];
-  const groups = o?.command?.data?.groups;
+  const groups = o?.command?.data?.groups ?? o?.data?.groups ?? o?.groups;
   if (Array.isArray(groups)) {
     for (const g of groups) {
       for (const b of g?.buckets ?? []) {
@@ -126,6 +126,8 @@ export function parseAgyUsage(stdout: string): QuotaWindow[] {
   return out;
 }
 
+const NO_FALLBACK_RE = /cannot start agy|timed out/i;
+
 export async function fetchAntigravityQuota(
   run: (argv: string[], timeoutMs: number) => Promise<string> = runAgy,
   now = Date.now(),
@@ -136,9 +138,26 @@ export async function fetchAntigravityQuota(
   if (!bin) return fail(tr("Antigravity CLI (agy) was not found. Install it, or set NOOKDECK_AGY to its path."));
   if (o.force) authUntil = 0;
   if (now < authUntil) return fail(tr("Antigravity CLI is not signed in on this computer. Open a terminal, run `agy` once and sign in."));
+  const readOnce = async (argv: string[]) => parseAgyUsage(await run(argv, AGY_TIMEOUT_MS));
+  let firstErr: unknown;
   try {
-    const windows = parseAgyUsage(await run([bin, "-p", "/usage", "--output-format", "json"], AGY_TIMEOUT_MS));
-    return windows.length ? { id: "antigravity", name: "Antigravity", windows, updatedAt: now } : fail(tr("Could not read the Antigravity quota"));
+    const windows = await readOnce([bin, "usage", "--json"]);
+    if (windows.length) return { id: "antigravity", name: "Antigravity", windows, updatedAt: now };
+  } catch (err: any) {
+    if (err instanceof AgyAuthRequired) {
+      authUntil = now + AGY_AUTH_BACKOFF_MS;
+      return fail(tr("Antigravity CLI is not signed in on this computer. Open a terminal, run `agy` once and sign in."));
+    }
+    if (NO_FALLBACK_RE.test(String(err?.message ?? err))) {
+      return fail(tr("Could not run agy: {msg}", { msg: err?.message ?? err }));
+    }
+    firstErr = err;
+  }
+  // Older agy (< 1.5.22) lacks the `usage --json` subcommand; fall back to `-p /usage --output-format json`.
+  try {
+    const windows = await readOnce([bin, "-p", "/usage", "--output-format", "json"]);
+    if (windows.length) return { id: "antigravity", name: "Antigravity", windows, updatedAt: now };
+    return firstErr ? fail(tr("Could not run agy: {msg}", { msg: (firstErr as any)?.message ?? firstErr })) : fail(tr("Could not read the Antigravity quota"));
   } catch (err: any) {
     if (err instanceof AgyAuthRequired) {
       authUntil = now + AGY_AUTH_BACKOFF_MS;

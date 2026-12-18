@@ -109,10 +109,12 @@ describe("QuestionBroker", () => {
     expect(await p4).toBeNull();
     expect(r4.b.hints()).toEqual([]);
   });
-  test("pending questions mark the Claude session as waiting", () => {
+  test("pending questions mark the Claude session as waiting; MCP questions do not pollute session hints", () => {
     const { b } = rig();
     void b.request(input());
+    void b.request({ ...input(), source: "mcp", project: "my-mcp" });
     expect(b.hints()).toEqual([{ source: "claude", sessionId: "s", cwd: "/p/app" }]);
+    expect(b.list()[1]).toMatchObject({ source: "mcp", project: "my-mcp" });
     b.clear();
   });
 });

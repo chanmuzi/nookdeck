@@ -448,8 +448,8 @@ export interface QuestionItem {
 }
 export interface QuestionRequest {
   id: string
-  /** which tool is asking: 'claude' (default) or 'opencode' */
-  source?: 'claude' | 'opencode'
+  /** which tool is asking: 'claude' (default), 'opencode', or 'mcp' */
+  source?: 'claude' | 'opencode' | 'mcp'
   project: string
   sessionId?: string
   questions: QuestionItem[]
