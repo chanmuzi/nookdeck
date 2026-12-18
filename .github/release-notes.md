@@ -1,3 +1,16 @@
+## Nookdeck 0.7.8
+
+Upgrading: use **Install and restart** in the app, run the install command below again, or `nookdeck update`.
+
+### New
+
+- **MCP `ask_on_phone` and `notify_phone` tools.** Any MCP-enabled AI coding agent (Claude Code, Codex, Cursor, Windsurf, OpenCode, etc.) can now ask structured questions with tappable options on your phone via `ask_on_phone` (waiting for your reply, or returning `no_phone` right away if no phone is connected) and send one-way progress or alert notifications via `notify_phone`.
+- **Faster Antigravity quota reads (`agy usage --json`).** Prefers the new structured `agy usage --json` subcommand when available, while falling back to `agy -p /usage --output-format json` for older `agy` installs.
+
+### Fixed
+
+- **Security: rate-limit `/api/pair` against PIN brute-forcing** (thanks to @aaas72, #22). Adds per-IP exponential backoff with normalized peer IP tracking and a global cooldown after repeated failed pairing attempts.
+
 ## Nookdeck 0.7.7
 
 Upgrading: use **Install and restart** in the app, run the install command below again, or `nookdeck update`.
