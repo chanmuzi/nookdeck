@@ -1,3 +1,12 @@
+## Nookdeck 0.7.10
+
+Upgrading: use **Install and restart** in the app, run the install command below again, or `nookdeck update`.
+
+### Fixed
+
+- **Live Codex quota via `codex app-server`** (thanks to @chanmuzi, #25). Newer Codex CLI versions moved session history to SQLite and stopped writing `rate_limits` into rollout files, leaving the Codex quota tile stuck. Nookdeck now queries the Codex CLI directly over stdio JSON-RPC (`account/rateLimits/read`) for signed-in Codex homes and falls back to session files when needed.
+- **Brand icons on iOS / iPadOS Safari** (thanks to @chanmuzi, #24). Inline brand SVG marks now get unique per-instance IDs so repeated marks (such as Codex) no longer render as blank white squares in WebKit.
+
 ## Nookdeck 0.7.9
 
 Upgrading: use **Install and restart** in the app, run the install command below again, or `nookdeck update`.
