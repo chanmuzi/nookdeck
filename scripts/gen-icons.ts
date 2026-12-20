@@ -150,14 +150,29 @@ export function resolveIcon(value: string | undefined): { kind: "icon"; name: st
 export const isIconName = (s: string | undefined): s is string => { const r = resolveIcon(s); return !!r && r.kind !== "text"; };
 
 /**
+ * Appends \`suffix\` to every id in inline SVG markup and to the url(#id) / href="#id" references to it.
+ * Brand marks carry fixed ids (gradients, masks, filters). When one mark is drawn more than once on a page the ids repeat,
+ * and WebKit (iOS / iPadOS Safari) can then resolve url(#id) to nothing, which leaves only the mark's background
+ * (Codex: a plain white square). Give each drawn copy its own suffix, stable across re-renders of that copy.
+ */
+export function uniqueSvgIds(markup: string, suffix: string): string {
+  if (!suffix || markup.indexOf("id=") < 0) return markup;
+  return markup
+    .replace(/(\\s)id="([^"]+)"/g, (_m, sp, id) => sp + 'id="' + id + suffix + '"')
+    .replace(/url\\(#([^)]+)\\)/g, (_m, id) => "url(#" + id + suffix + ")")
+    .replace(/href="#([^"]+)"/g, (_m, id) => 'href="#' + id + suffix + '"');
+}
+
+/**
  * Full SVG markup for a built-in icon or brand. weight "Filled" uses Tabler's filled variant when it exists
  * (for active states), otherwise the outline glyph. stroke = outline stroke width (theme.iconStroke).
+ * idSuffix makes a brand mark's internal ids unique to this copy (see uniqueSvgIds).
  */
-export function iconSvg(value: string, opts: { size?: number; weight?: "Outline" | "Filled"; stroke?: number } = {}): string | null {
+export function iconSvg(value: string, opts: { size?: number; weight?: "Outline" | "Filled"; stroke?: number; idSuffix?: string } = {}): string | null {
   const r = resolveIcon(value);
   if (!r || r.kind === "text") return null;
   const size = opts.size ?? 24;
-  if (r.kind === "brand") { const b = BRANDS[r.name]!; return \`<svg xmlns="http://www.w3.org/2000/svg" width="\${size}" height="\${size}" viewBox="\${b.vb}" fill="currentColor" aria-hidden="true">\${b.body}</svg>\`; }
+  if (r.kind === "brand") { const b = BRANDS[r.name]!; return \`<svg xmlns="http://www.w3.org/2000/svg" width="\${size}" height="\${size}" viewBox="\${b.vb}" fill="currentColor" aria-hidden="true">\${uniqueSvgIds(b.body, opts.idSuffix ?? "")}</svg>\`; }
   const i = ICONS[r.name]!;
   const filled = opts.weight === "Filled" && !!i.F;
   return wrapIcon(filled ? i.F! : i.O, { variant: filled ? "F" : "O", size, stroke: opts.stroke });
