@@ -288,7 +288,9 @@ export function uniqueSvgIds(markup: string, suffix: string): string {
     for (let i = 0; i < parts.length; i += 2) {
       const next = parts[i + 1];
       const text = parts[i]!;
-      out += (next === "{" ? text.replace(/#(-?[A-Za-z_][\w-]*)/g, (m, id) => (known(id) ? "#" + id + suffix : m)) : text) + (next === undefined ? "" : next);
+      // a selector list only: at-rule preludes (@supports (color: #fff)) and [attr="#fff"] values are not ids
+      const selector = next === "{" && text.trim().charAt(0) !== "@";
+      out += (selector ? text.replace(/\[[^\]]*\]|#(-?[A-Za-z_][\w-]*)/g, (m, id) => (id && known(id) ? "#" + id + suffix : m)) : text) + (next === undefined ? "" : next);
     }
     return out;
   };
