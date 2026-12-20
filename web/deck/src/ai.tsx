@@ -1,6 +1,6 @@
 import { Rings } from './charts'
 import { t } from './i18n'
-import { compactLabel, quotaFigure, resetRows, showExtras } from './ai-logic'
+import { ERR_ROW_H, compactLabel, quotaFigure, resetRows, showExtras } from './ai-logic'
 import { BrandIcon, brandOf } from './brand-icons'
 import { Icon } from './icon'
 import { AnimatedNumber } from './knowns'
@@ -667,9 +667,12 @@ export function QuotaWidget(props: AiWidgetProps) {
 
   const roomy = th >= 130
   const headH = 34
-  const isMeter = !tallish && chart !== 'bars' && chart !== 'rings' && chart !== 'gauge' && chart !== 'number' && chart !== 'history'
-  const extrasOn = showExtras(extras.length, roomy, isMeter, th - pad * 2 - headH)
-  const bodyH = th - pad * 2 - headH - (extrasOn ? 18 : 0)
+  // the error row above the chart: up to 2 lines of 11px text and its 8px margin
+  const errRow = errText && !needsLogin && id !== 'grok' ? ERR_ROW_H : 0
+  const room = th - pad * 2 - headH - errRow
+  const isMeter = wins.length > 0 && !needsLogin && !tallish && chart !== 'bars' && chart !== 'rings' && chart !== 'gauge' && chart !== 'number' && chart !== 'history'
+  const extrasOn = showExtras(extras.length, roomy, isMeter, room)
+  const bodyH = room - (extrasOn ? 18 : 0)
   const bodyW = tw - pad * 2
   const ci: ChartIn = { wins: wins, color: color, showReset: showReset, w: bodyW, h: bodyH }
   let body: any = null

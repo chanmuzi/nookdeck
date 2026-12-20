@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { METER_H, compactLabel, quotaFigure, resetRows, showExtras } from "../web/deck/src/ai-logic";
+import { ERR_ROW_H, METER_H, compactLabel, quotaFigure, resetRows, showExtras } from "../web/deck/src/ai-logic";
 import { setLang } from "../web/deck/src/i18n";
 
 const label = (label: string, windowMinutes?: number) => compactLabel({ id: "w", label, usedPercent: 0, windowMinutes });
@@ -79,6 +79,11 @@ describe("quota card extras line", () => {
   });
   test("other charts size themselves to the room left, so they keep it", () => {
     expect(showExtras(1, true, false, 133 - 32 - 34)).toBe(true);
+  });
+  test("an error row above the meter takes room too", () => {
+    // 156px card: the meter and extras fit, but not once an error row is shown as well
+    expect(showExtras(1, true, true, 156 - 32 - 34)).toBe(true);
+    expect(showExtras(1, true, true, 156 - 32 - 34 - ERR_ROW_H)).toBe(false);
   });
   test("never on a short card or without extras", () => {
     expect(showExtras(1, false, true, 500)).toBe(false);

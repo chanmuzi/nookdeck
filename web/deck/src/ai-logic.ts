@@ -19,6 +19,9 @@ export function compactLabel(w: AiWindow): string {
   return w.label.split(' · ').map((s) => (/^\d+ \S+$/.test(s) ? span : s)).join(' ')
 }
 
+/** Height of a quota card's error row: 2 lines of 11px text (line-height 1.25) and its 8px margin. */
+export const ERR_ROW_H = 36
+
 /** Height of the roomy meter on a quota card: the big number, the bar and the status line. */
 export const METER_H = 68
 
