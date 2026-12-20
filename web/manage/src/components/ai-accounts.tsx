@@ -15,7 +15,7 @@ const HELP: Record<AiAccountTool, { hint: string; example: string }> = {
     example: "~/.claude-work",
   },
   codex: {
-    hint: "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck reads the quota from its session files only.",
+    hint: "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck asks the Codex CLI for its quota, falling back to its session files.",
     example: "~/.codex-work",
   },
 };

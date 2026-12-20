@@ -261,8 +261,8 @@ Dans la page de gestion, section **AI**, deux interrupteurs distincts installent
 Si aucun téléphone ne répond à temps, Claude Code pose la question dans le terminal comme d'habitude. Pour Codex, le hook d'autorisation va dans
 `~/.codex/hooks.json`.
 
-Les quotas sont en lecture seule : Nookdeck lit la connexion que Claude Code a déjà enregistrée (sans jamais la renouveler), les fichiers
-de session locaux de Codex et le serveur local d'Antigravity. Voir [PRIVACY.md](PRIVACY.md) pour chaque connexion sortante. L'app n'envoie aucune télémétrie ; seuls l'installateur et le site comptent les installations (de façon anonyme, désactivable avec `NOOKDECK_NO_ANALYTICS=1`, voir [Statistiques d'installation](PRIVACY.md#install-statistics-website-and-installer)).
+Les quotas sont en lecture seule : Nookdeck lit la connexion que Claude Code a déjà enregistrée (sans jamais la renouveler), interroge la CLI Codex
+(`codex app-server`, avec les fichiers de session locaux de Codex en repli) et lit le serveur local d'Antigravity. Voir [PRIVACY.md](PRIVACY.md) pour chaque connexion sortante. L'app n'envoie aucune télémétrie ; seuls l'installateur et le site comptent les installations (de façon anonyme, désactivable avec `NOOKDECK_NO_ANALYTICS=1`, voir [Statistiques d'installation](PRIVACY.md#install-statistics-website-and-installer)).
 
 ## Autorisations
 

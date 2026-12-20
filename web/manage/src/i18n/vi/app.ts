@@ -281,7 +281,7 @@ export const VI_APP: Record<string, string> = {
   "Work": "Công việc",
   "Folder": "Thư mục",
   "Another Claude Code sign-in lives in its own config folder: start Claude Code with CLAUDE_CONFIG_DIR set to that folder and log in once there. Nookdeck only reads it.": "Mỗi lần đăng nhập Claude Code khác nằm trong thư mục cấu hình riêng: chạy Claude Code với CLAUDE_CONFIG_DIR trỏ tới thư mục đó và đăng nhập một lần ở đó. Nookdeck chỉ đọc.",
-  "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck reads the quota from its session files only.": "Mỗi hồ sơ Codex khác nằm trong thư mục CODEX_HOME riêng. Nookdeck chỉ đọc quota từ các tệp phiên của nó.",
+  "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck asks the Codex CLI for its quota, falling back to its session files.": "Mỗi hồ sơ Codex khác nằm trong thư mục CODEX_HOME riêng. Nookdeck hỏi quota từ Codex CLI, và dùng tệp phiên làm phương án dự phòng.",
   "Nookdeck stops reading this {tool} folder. The folder and its sign-in are not touched.": "Nookdeck ngừng đọc thư mục {tool} này. Thư mục và lần đăng nhập của nó vẫn giữ nguyên.",
   "Profile": "Hồ sơ",
   "Tap the tile's name on the phone to show the next one.": "Chạm vào tên ô trên điện thoại để xem cái tiếp theo.",

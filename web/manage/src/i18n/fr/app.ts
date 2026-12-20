@@ -277,7 +277,7 @@ export const FR_APP: Record<string, string> = {
   "Work": "Travail",
   "Folder": "Dossier",
   "Another Claude Code sign-in lives in its own config folder: start Claude Code with CLAUDE_CONFIG_DIR set to that folder and log in once there. Nookdeck only reads it.": "Une autre connexion Claude Code a son propre dossier de configuration : lancez Claude Code avec CLAUDE_CONFIG_DIR pointant vers ce dossier et connectez-vous une fois. Nookdeck ne fait que le lire.",
-  "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck reads the quota from its session files only.": "Un autre profil Codex a son propre dossier CODEX_HOME. Nookdeck lit le quota uniquement dans ses fichiers de session.",
+  "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck asks the Codex CLI for its quota, falling back to its session files.": "Un autre profil Codex a son propre dossier CODEX_HOME. Nookdeck demande son quota à la CLI Codex, avec ses fichiers de session en repli.",
   "Nookdeck stops reading this {tool} folder. The folder and its sign-in are not touched.": "Nookdeck cesse de lire ce dossier {tool}. Le dossier et sa connexion restent intacts.",
   "Profile": "Profil",
   "Tap the tile's name on the phone to show the next one.": "Touchez le nom de la tuile sur le téléphone pour passer au suivant.",

@@ -260,8 +260,8 @@ Trong **Quản lý › AI** có hai công tắc riêng, cài hook vào `~/.claud
 Nếu điện thoại không trả lời kịp, Claude Code hỏi trong terminal như bình thường. Với Codex, hook hỏi quyền được cài
 vào `~/.codex/hooks.json`.
 
-Quota chỉ đọc: Nookdeck đọc phiên đăng nhập Claude Code đã lưu sẵn (không bao giờ làm mới), file session cục bộ của
-Codex và server cục bộ của Antigravity. Mọi kết nối ra ngoài được liệt kê trong [PRIVACY.md](PRIVACY.md). Ứng dụng không gửi telemetry; chỉ trình cài đặt và website đếm lượt cài (ẩn danh, tắt bằng `NOOKDECK_NO_ANALYTICS=1`, xem [Thống kê cài đặt](PRIVACY.md#install-statistics-website-and-installer)).
+Quota chỉ đọc: Nookdeck đọc phiên đăng nhập Claude Code đã lưu sẵn (không bao giờ làm mới), hỏi Codex CLI
+(`codex app-server`, dự phòng bằng file session cục bộ của Codex) và đọc server cục bộ của Antigravity. Mọi kết nối ra ngoài được liệt kê trong [PRIVACY.md](PRIVACY.md). Ứng dụng không gửi telemetry; chỉ trình cài đặt và website đếm lượt cài (ẩn danh, tắt bằng `NOOKDECK_NO_ANALYTICS=1`, xem [Thống kê cài đặt](PRIVACY.md#install-statistics-website-and-installer)).
 
 ## Quyền macOS
 

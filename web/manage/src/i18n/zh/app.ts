@@ -237,7 +237,7 @@ export const ZH_APP: Record<string, string> = {
   "Work": "工作",
   "Folder": "文件夹",
   "Another Claude Code sign-in lives in its own config folder: start Claude Code with CLAUDE_CONFIG_DIR set to that folder and log in once there. Nookdeck only reads it.": "另一个 Claude Code 登录保存在它自己的配置文件夹中：把 CLAUDE_CONFIG_DIR 设为该文件夹启动 Claude Code，并在那里登录一次。Nookdeck 只读取它。",
-  "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck reads the quota from its session files only.": "另一个 Codex 配置保存在它自己的 CODEX_HOME 文件夹中。Nookdeck 只从它的会话文件读取配额。",
+  "Another Codex profile lives in its own CODEX_HOME folder. Nookdeck asks the Codex CLI for its quota, falling back to its session files.": "另一个 Codex 配置保存在它自己的 CODEX_HOME 文件夹中。Nookdeck 通过 Codex CLI 读取配额，必要时回退到它的会话文件。",
   "Nookdeck stops reading this {tool} folder. The folder and its sign-in are not touched.": "Nookdeck 将不再读取这个 {tool} 文件夹。文件夹和其中的登录不会被改动。",
   "Profile": "配置",
   "Tap the tile's name on the phone to show the next one.": "在手机上点磁贴的名称可切换到下一个。",

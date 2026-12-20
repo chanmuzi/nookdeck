@@ -261,8 +261,8 @@ Na página de gerenciamento, seção **AI**, dois interruptores separados instal
 Se nenhum celular responder a tempo, o Claude Code pergunta no terminal como de costume. No Codex, o hook de permissão vai em
 `~/.codex/hooks.json`.
 
-As cotas são só leitura: o Nookdeck lê o login que o Claude Code já salvou (sem nunca renová-lo), os arquivos de sessão
-locais do Codex e o servidor local do Antigravity. Veja o [PRIVACY.md](PRIVACY.md) para cada conexão de saída. O app não envia telemetria; só o instalador e o site contam instalações (de forma anônima; para desativar, use `NOOKDECK_NO_ANALYTICS=1`; veja [Estatísticas de instalação](PRIVACY.md#install-statistics-website-and-installer)).
+As cotas são só leitura: o Nookdeck lê o login que o Claude Code já salvou (sem nunca renová-lo), consulta a CLI do Codex
+(`codex app-server`, usando os arquivos de sessão locais do Codex como alternativa) e lê o servidor local do Antigravity. Veja o [PRIVACY.md](PRIVACY.md) para cada conexão de saída. O app não envia telemetria; só o instalador e o site contam instalações (de forma anônima; para desativar, use `NOOKDECK_NO_ANALYTICS=1`; veja [Estatísticas de instalação](PRIVACY.md#install-statistics-website-and-installer)).
 
 ## Permissões
 
