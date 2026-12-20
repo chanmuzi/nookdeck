@@ -1,6 +1,6 @@
 import { Rings } from './charts'
 import { t } from './i18n'
-import { compactLabel, quotaFigure, resetRows } from './ai-logic'
+import { compactLabel, quotaFigure, resetRows, showExtras } from './ai-logic'
 import { BrandIcon, brandOf } from './brand-icons'
 import { Icon } from './icon'
 import { AnimatedNumber } from './knowns'
@@ -667,7 +667,9 @@ export function QuotaWidget(props: AiWidgetProps) {
 
   const roomy = th >= 130
   const headH = 34
-  const bodyH = th - pad * 2 - headH - (extras.length && roomy ? 18 : 0)
+  const isMeter = !tallish && chart !== 'bars' && chart !== 'rings' && chart !== 'gauge' && chart !== 'number' && chart !== 'history'
+  const extrasOn = showExtras(extras.length, roomy, isMeter, th - pad * 2 - headH)
+  const bodyH = th - pad * 2 - headH - (extrasOn ? 18 : 0)
   const bodyW = tw - pad * 2
   const ci: ChartIn = { wins: wins, color: color, showReset: showReset, w: bodyW, h: bodyH }
   let body: any = null
@@ -735,7 +737,7 @@ export function QuotaWidget(props: AiWidgetProps) {
       {errText && !needsLogin && id !== 'grok' ? <div class="pd-qerr">{errText}</div> : null}
       {noPicked && !needsLogin ? <div class="pd-qerr pd-qerr--mute">{t('No data for this window yet')}</div> : null}
       {body ? <div ref={tallish ? bodyRef : undefined} class={'pd-qbody' + (chart === 'meter' || chart === 'bars' || chart === 'history' || tallish ? ' pd-qbody--fill' : '')}>{body}</div> : null}
-      {extras.length && roomy ? (
+      {extrasOn ? (
         <div class="pd-qextra">
           {extras.map((x) => x.label + ': ' + x.value + (x.unit ? ' ' + x.unit : '')).join(' · ')}
         </div>

@@ -18,3 +18,15 @@ export function compactLabel(w: AiWindow): string {
   const span = min < 60 ? min + 'm' : min < 2880 ? Math.round(min / 60) + 'h' : Math.round(min / 1440) + 'd'
   return w.label.split(' · ').map((s) => (/^\d+ \S+$/.test(s) ? span : s)).join(' ')
 }
+
+/** Height of the roomy meter on a quota card: the big number, the bar and the status line. */
+export const METER_H = 68
+
+/**
+ * Whether a quota card shows its extras line ("Credits: 12.4 USD") under the chart. It takes 18px; the meter does not
+ * shrink, so on a short card (a 2x1 tile on an iPad) the line would be drawn over the meter's status line. Then it is left out.
+ */
+export function showExtras(count: number, roomy: boolean, meter: boolean, bodyRoom: number): boolean {
+  if (!count || !roomy) return false
+  return !meter || bodyRoom - 18 >= METER_H
+}

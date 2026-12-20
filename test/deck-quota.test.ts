@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { compactLabel, quotaFigure, resetRows } from "../web/deck/src/ai-logic";
+import { METER_H, compactLabel, quotaFigure, resetRows, showExtras } from "../web/deck/src/ai-logic";
 import { setLang } from "../web/deck/src/i18n";
 
 const label = (label: string, windowMinutes?: number) => compactLabel({ id: "w", label, usedPercent: 0, windowMinutes });
@@ -65,5 +65,23 @@ describe("2x2 quota card", () => {
   test("a window without a reset time takes no room from the others", () => {
     expect(shown(104, false, true, true)).toEqual(["1"]);
     expect(shown(118, false, true, true)).toEqual(["1", "2"]);
+  });
+});
+
+// A 2x1 Claude card on an iPad in landscape is 133px tall: "Credits: 12.4 USD" was drawn over "34% used, 66% left".
+describe("quota card extras line", () => {
+  test("is left out when the meter would not fit above it", () => {
+    expect(showExtras(1, true, true, 133 - 32 - 34)).toBe(false);
+  });
+  test("shows when the meter still fits", () => {
+    expect(showExtras(1, true, true, 156 - 32 - 34)).toBe(true);
+    expect(showExtras(1, true, true, METER_H + 18)).toBe(true);
+  });
+  test("other charts size themselves to the room left, so they keep it", () => {
+    expect(showExtras(1, true, false, 133 - 32 - 34)).toBe(true);
+  });
+  test("never on a short card or without extras", () => {
+    expect(showExtras(1, false, true, 500)).toBe(false);
+    expect(showExtras(0, true, true, 500)).toBe(false);
   });
 });
