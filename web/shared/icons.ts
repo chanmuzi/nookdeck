@@ -261,14 +261,60 @@ export function resolveIcon(value: string | undefined): { kind: "icon"; name: st
 export const isIconName = (s: string | undefined): s is string => { const r = resolveIcon(s); return !!r && r.kind !== "text"; };
 
 /**
+ * Appends `suffix` to every id in inline SVG markup and to each reference to one of those ids:
+ * url(#id) in any quote form, href / xlink:href="#id" in either quote, and #id selectors inside <style>.
+ * Brand marks carry fixed ids (gradients, masks, filters). When one mark is drawn more than once on a page the ids repeat,
+ * and WebKit (iOS / iPadOS Safari) can then resolve url(#id) to nothing, which leaves only the mark's background
+ * (Codex: a plain white square). Give each drawn copy its own suffix, stable across re-renders of that copy.
+ * Only names declared as an id are renamed, so colors such as #fff and references to missing ids are left alone.
+ * Safari 12 safe: no lookbehind, no matchAll.
+ */
+export function uniqueSvgIds(markup: string, suffix: string): string {
+  if (!suffix) return markup;
+  const idAttr = /(\sid\s*=\s*)(?:"([^"]*)"|'([^']*)')/g;
+  const ids: Record<string, true> = {};
+  let found = false;
+  for (let m = idAttr.exec(markup); m; m = idAttr.exec(markup)) {
+    const id = (m[2] !== undefined ? m[2] : m[3]!).trim();
+    if (id) { ids[id] = true; found = true; }
+  }
+  if (!found) return markup;
+  const known = (id: string) => Object.prototype.hasOwnProperty.call(ids, id.trim());
+  const ref = (q: string, id: string, whole: string, pre: string, post: string) =>
+    known(id) ? pre + q + "#" + id.trim() + suffix + q + post : whole;
+  const selectors = (css: string) => {
+    const parts = css.split(/([{}])/);
+    let out = "";
+    for (let i = 0; i < parts.length; i += 2) {
+      const next = parts[i + 1];
+      const text = parts[i]!;
+      out += (next === "{" ? text.replace(/#(-?[A-Za-z_][\w-]*)/g, (m, id) => (known(id) ? "#" + id + suffix : m)) : text) + (next === undefined ? "" : next);
+    }
+    return out;
+  };
+  return markup
+    .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi, (_m, open, css, close) => open + selectors(css) + close)
+    .replace(/url\(\s*(?:"\s*#([^"]*)"|'\s*#([^']*)'|#([^)"'\s]*))\s*\)/g, (m, dq, sq, bare) =>
+      dq !== undefined ? ref('"', dq, m, "url(", ")") : sq !== undefined ? ref("'", sq, m, "url(", ")") : ref("", bare, m, "url(", ")"))
+    .replace(/(\s(?:xlink:)?href\s*=\s*)(?:"\s*#([^"]*)"|'\s*#([^']*)')/g, (m, pre, dq, sq) =>
+      dq !== undefined ? ref('"', dq, m, pre, "") : ref("'", sq, m, pre, ""))
+    .replace(idAttr, (m, pre, dq, sq) => {
+      const q = dq !== undefined ? '"' : "'";
+      const id = (dq !== undefined ? dq : sq).trim();
+      return id ? pre + q + id + suffix + q : m;
+    });
+}
+
+/**
  * Full SVG markup for a built-in icon or brand. weight "Filled" uses Tabler's filled variant when it exists
  * (for active states), otherwise the outline glyph. stroke = outline stroke width (theme.iconStroke).
+ * idSuffix makes a brand mark's internal ids unique to this copy (see uniqueSvgIds).
  */
-export function iconSvg(value: string, opts: { size?: number; weight?: "Outline" | "Filled"; stroke?: number } = {}): string | null {
+export function iconSvg(value: string, opts: { size?: number; weight?: "Outline" | "Filled"; stroke?: number; idSuffix?: string } = {}): string | null {
   const r = resolveIcon(value);
   if (!r || r.kind === "text") return null;
   const size = opts.size ?? 24;
-  if (r.kind === "brand") { const b = BRANDS[r.name]!; return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${b.vb}" fill="currentColor" aria-hidden="true">${b.body}</svg>`; }
+  if (r.kind === "brand") { const b = BRANDS[r.name]!; return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${b.vb}" fill="currentColor" aria-hidden="true">${uniqueSvgIds(b.body, opts.idSuffix ?? "")}</svg>`; }
   const i = ICONS[r.name]!;
   const filled = opts.weight === "Filled" && !!i.F;
   return wrapIcon(filled ? i.F! : i.O, { variant: filled ? "F" : "O", size, stroke: opts.stroke });

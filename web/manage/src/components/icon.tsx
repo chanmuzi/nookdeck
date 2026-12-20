@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { iconSvg, isIconName, wrapIcon } from "@shared/icons";
+import { useId, type ReactNode } from "react";
+import { iconSvg, isIconName, uniqueSvgIds, wrapIcon } from "@shared/icons";
 import { appIconUrl, uploadUrl } from "@/api";
 import { useCatalog } from "@/lib/icon-data";
 
@@ -7,9 +7,13 @@ type Weight = "Outline" | "Filled";
 const CATALOG_NAME = /^[a-z][a-z0-9-]{2,}$/;
 const box = (size: number) => ({ display: "inline-flex", width: size, height: size, flex: "none" }) as const;
 
+/** A per-copy suffix for the ids inside an inline brand mark (see uniqueSvgIds): repeated gradient ids break the mark in Safari. */
+const useSvgIdSuffix = () => "-" + useId().replace(/[^a-zA-Z0-9]/g, "");
+
 /** A Tabler icon or brand mark from the shared set (24x24, currentColor). Unknown names render nothing. Outline by default, Filled for selected/active states. */
 export function Icon({ name, size = 18, className, weight = "Outline" }: { name: string; size?: number; className?: string; weight?: Weight }) {
-  const svg = iconSvg(name, { size, weight });
+  const idSuffix = useSvgIdSuffix();
+  const svg = iconSvg(name, { size, weight, idSuffix });
   if (!svg) return null;
   return <span aria-hidden="true" className={className} style={box(size)} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
@@ -27,10 +31,11 @@ export function CatalogGlyph({ name, size = 18, className, weight = "Outline" }:
 /** A LobeHub mark from the catalog's brands section (icon value `lobe:<name>`). */
 export function LobeGlyph({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
   const { catalog, loading } = useCatalog(true);
+  const idSuffix = useSvgIdSuffix();
   const b = catalog?.brands?.[name];
   if (!b) return <span aria-hidden="true" className={className} style={box(size)} title={loading ? undefined : name} />;
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox={b.vb} fill={b.color ? undefined : "currentColor"} className={className} style={{ flex: "none" }} dangerouslySetInnerHTML={{ __html: b.body }} />
+    <svg aria-hidden="true" width={size} height={size} viewBox={b.vb} fill={b.color ? undefined : "currentColor"} className={className} style={{ flex: "none" }} dangerouslySetInnerHTML={{ __html: uniqueSvgIds(b.body, idSuffix) }} />
   );
 }
 

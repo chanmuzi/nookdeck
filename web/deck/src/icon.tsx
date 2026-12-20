@@ -1,4 +1,5 @@
-import { DEFAULT_STROKE, iconSvg, wrapIcon } from '../../shared/icons'
+import { useRef } from 'preact/hooks'
+import { DEFAULT_STROKE, iconSvg, uniqueSvgIds, wrapIcon } from '../../shared/icons'
 import type { IconAssets } from './types'
 
 /**
@@ -14,9 +15,22 @@ export function setIconStroke(v: number | undefined) {
 /** the current outline stroke, for the few glyphs drawn here instead of taken from Tabler */
 export const iconStroke = () => strokeW
 
+/**
+ * A suffix for the ids inside one drawn icon, fixed for the life of the component. Brand marks reuse the same gradient /
+ * mask ids, and Safari (WebKit) drops a url(#id) fill when that id is on the page more than once: the Codex mark then shows
+ * as a blank white square. Stable per copy, so a re-render keeps the same markup and Preact does not rewrite it.
+ */
+let svgSeq = 0
+function useSvgIdSuffix(): string {
+  const r = useRef('')
+  if (!r.current) r.current = '-i' + (++svgSeq).toString(36)
+  return r.current
+}
+
 export function Icon(props: { name: string; size?: number; weight?: 'Outline' | 'Filled'; class?: string }) {
   const size = props.size || 20
-  const svg = iconSvg(props.name, { size, weight: props.weight, stroke: strokeW })
+  const idSuffix = useSvgIdSuffix()
+  const svg = iconSvg(props.name, { size, weight: props.weight, stroke: strokeW, idSuffix: idSuffix })
   if (!svg) return null
   return <span class={'pd-svg ' + (props.class || '')} style={{ width: size + 'px', height: size + 'px' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
 }
@@ -32,13 +46,14 @@ export const isEmoji = (s: string) => EMOJI.test(s)
 export function TileIcon(props: { value: string; size: number; assets?: IconAssets; weight?: 'Outline' | 'Filled' }) {
   const v = props.value
   const size = props.size
+  const idSuffix = useSvgIdSuffix()
   // an icon pack of the applied theme (pack:<name>) overrides the built-in icon of the same name
   const pk = props.assets && /^[a-z0-9][a-z0-9._-]*$/i.test(v) ? props.assets['pack:' + v.toLowerCase()] : null
   if (pk && pk.svg) {
-    const bm = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="' + (pk.vb || '0 0 24 24') + '" fill="currentColor" aria-hidden="true">' + pk.svg + '</svg>'
+    const bm = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="' + (pk.vb || '0 0 24 24') + '" fill="currentColor" aria-hidden="true">' + uniqueSvgIds(pk.svg, idSuffix) + '</svg>'
     return <span class="pd-svg pd-svg--brand" style={{ width: size + 'px', height: size + 'px' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: bm }} />
   }
-  const svg = iconSvg(v, { size: size, weight: props.weight, stroke: strokeW })
+  const svg = iconSvg(v, { size: size, weight: props.weight, stroke: strokeW, idSuffix: idSuffix })
   if (svg) return <span class="pd-svg" style={{ width: size + 'px', height: size + 'px' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
   const a = props.assets && Object.prototype.hasOwnProperty.call(props.assets, v) ? props.assets[v] : null
   const radius = Math.round(size * 0.225) + 'px'
@@ -47,7 +62,7 @@ export function TileIcon(props: { value: string; size: number; assets?: IconAsse
   }
   if (a && a.svg && a.brand) {
     // brand mark (lobe:<name>): its own viewBox and colours, mono ones use currentColor; never tinted
-    const bm = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="' + (a.vb || '0 0 24 24') + '" fill="currentColor" aria-hidden="true">' + a.svg + '</svg>'
+    const bm = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="' + (a.vb || '0 0 24 24') + '" fill="currentColor" aria-hidden="true">' + uniqueSvgIds(a.svg, idSuffix) + '</svg>'
     return <span class="pd-svg pd-svg--brand" style={{ width: size + 'px', height: size + 'px' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: bm }} />
   }
   if (a && a.svg) {
