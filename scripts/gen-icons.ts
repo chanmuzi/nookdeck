@@ -171,25 +171,34 @@ export function uniqueSvgIds(markup: string, suffix: string): string {
   const known = (id: string) => Object.prototype.hasOwnProperty.call(ids, id.trim());
   const ref = (q: string, id: string, whole: string, pre: string, post: string) =>
     known(id) ? pre + q + "#" + id.trim() + suffix + q + post : whole;
-  // [href="#p"] / [xlink|href="#p"] point at an element and follow its rename; any other value ([fill="#fff"]) is left alone
+  // [href="#p"], [xlink|href="#p"], [*|href="#p"] point at one element and follow its rename. Only exact matches (= and ~=) do:
+  // a prefix or substring test ([href^="#p"]) keeps its value, and so does any other attribute ([fill="#fff"]).
   const attrSelector = (m: string) =>
-    /^\\[\\s*(?:[\\w-]*\\|)?(?:xlink\\\\:)?href\\s*[~|^$*]?=/i.test(m)
+    /^\\[\\s*(?:(?:[\\w-]*|\\*)\\|)?(?:xlink\\\\:)?href\\s*~?=/i.test(m)
       ? m.replace(/(["'])\\s*#([^"']*)\\1/, (q0, q, id) => (known(id) ? q + "#" + id.trim() + suffix + q : q0))
       : m;
+  const renameSelector = (sel: string) =>
+    sel.replace(/\\[(?:"[^"]*"|'[^']*'|[^\\]"'])*\\]|#(-?[A-Za-z_][\\w-]*)/g, (m, id) => (id ? (known(id) ? "#" + id + suffix : m) : attrSelector(m)));
+  // Comments and quoted strings are read as single tokens: the braces and ";" that split the sheet are looked for in a copy where they
+  // are blanked out (same length), and the original text is kept. Only selector lists are renamed: at-rule preludes
+  // (@supports (color: #fff)) are not, and a statement at-rule ending in ";" (@namespace) is kept while the selector after it is read.
   const selectors = (css: string) => {
-    const parts = css.split(/([{}])/);
+    const blank = css.replace(/\\/\\*[\\s\\S]*?\\*\\/|"[^"]*"|'[^']*'/g, (m) => " ".repeat(m.length));
     let out = "";
-    for (let i = 0; i < parts.length; i += 2) {
-      const next = parts[i + 1];
-      const text = parts[i]!;
-      // a selector list only: at-rule preludes (@supports (color: #fff)) and [attr="#fff"] values are not ids. Statement at-rules
-      // ending in ";" (@namespace) are kept as they are and the selector after them is still read; comments do not count.
-      // the statement boundary is looked for with comments and quoted strings blanked out (same length), so a ";" inside them does not count
-      const plain = next === "{" ? text.replace(/\\/\\*[\\s\\S]*?\\*\\/|"[^"]*"|'[^']*'/g, (m) => " ".repeat(m.length)) : "";
-      const cut = next === "{" ? plain.lastIndexOf(";") + 1 : 0;
-      const sel = text.slice(cut);
-      const selector = next === "{" && plain.slice(cut).trim().charAt(0) !== "@";
-      out += text.slice(0, cut) + (selector ? sel.replace(/\\[(?:"[^"]*"|'[^']*'|[^\\]"'])*\\]|#(-?[A-Za-z_][\\w-]*)/g, (m, id) => (id ? (known(id) ? "#" + id + suffix : m) : attrSelector(m))) : sel) + (next === undefined ? "" : next);
+    let start = 0;
+    for (let i = 0; i <= blank.length; i++) {
+      const c = blank.charAt(i);
+      if (i < blank.length && c !== "{" && c !== "}") continue;
+      const text = css.slice(start, i);
+      if (c === "{") {
+        const plain = blank.slice(start, i);
+        const cut = plain.lastIndexOf(";") + 1;
+        const sel = text.slice(cut);
+        out += text.slice(0, cut) + (plain.slice(cut).trim().charAt(0) !== "@" ? renameSelector(sel) : sel) + c;
+      } else {
+        out += text + c;
+      }
+      start = i + 1;
     }
     return out;
   };

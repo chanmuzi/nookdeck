@@ -62,6 +62,20 @@ describe("uniqueSvgIds", () => {
     expect(uniqueSvgIds(quoted, "-x1")).toBe('<style>[data-note="a;#p"]#p-x1{fill:red}</style><path id="p-x1" data-note="a;#p"/>');
   });
 
+  test("only exact [href] matches follow the rename; prefix and substring tests keep their value", () => {
+    const body = '<style>use[href^="#p"]{fill:red} use[*|href="#p"]{opacity:1}</style><path id="p"/><path id="prefix"/><use href="#prefix"/>';
+    expect(uniqueSvgIds(body, "-x1")).toBe(
+      '<style>use[href^="#p"]{fill:red} use[*|href="#p-x1"]{opacity:1}</style><path id="p-x1"/><path id="prefix-x1"/><use href="#prefix-x1"/>',
+    );
+  });
+
+  test("braces and ; inside comments or quoted values do not split the sheet", () => {
+    const braces = "<style>/* } */ @supports (color: #fff) { #p { fill: red } }</style><path id=\"fff\"/><path id=\"p\"/>";
+    expect(uniqueSvgIds(braces, "-x1")).toBe("<style>/* } */ @supports (color: #fff) { #p-x1 { fill: red } }</style><path id=\"fff-x1\"/><path id=\"p-x1\"/>");
+    const inSelector = '<style>#p[data-label=";"]{fill:red} #q /* ; */ {opacity:1}</style><path id="p" data-label=";"/><path id="q"/>';
+    expect(uniqueSvgIds(inSelector, "-x1")).toBe('<style>#p-x1[data-label=";"]{fill:red} #q-x1 /* ; */ {opacity:1}</style><path id="p-x1" data-label=";"/><path id="q-x1"/>');
+  });
+
   test("references to names that are not ids in the markup are left alone", () => {
     expect(uniqueSvgIds('<path id="a" fill="url(#b)"/><use href="#c"/>', "-x1")).toBe('<path id="a-x1" fill="url(#b)"/><use href="#c"/>');
   });
