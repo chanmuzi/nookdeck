@@ -12,6 +12,24 @@ describe("uniqueSvgIds", () => {
     );
   });
 
+  test("quoted url() references, single-quoted attributes and spacing are renamed consistently", () => {
+    const body = `<linearGradient id='g'/><mask id = "m"/><path style="fill:url('#g')" mask='url( "#m" )'/><use href='#g'/><use xlink:href = " #m"/>`;
+    expect(uniqueSvgIds(body, "-x1")).toBe(
+      `<linearGradient id='g-x1'/><mask id = "m-x1"/><path style="fill:url('#g-x1')" mask='url("#m-x1")'/><use href='#g-x1'/><use xlink:href = "#m-x1"/>`,
+    );
+  });
+
+  test("CSS id selectors in <style> follow their element, color literals and declarations stay", () => {
+    const body = "<style>#p{fill:#fff;stroke:url(#g)} #p:hover,#fff{fill:red}@media (x){#p{opacity:.5}}</style><path id=\"p\"/><linearGradient id=\"g\"/>";
+    expect(uniqueSvgIds(body, "-x1")).toBe(
+      "<style>#p-x1{fill:#fff;stroke:url(#g-x1)} #p-x1:hover,#fff{fill:red}@media (x){#p-x1{opacity:.5}}</style><path id=\"p-x1\"/><linearGradient id=\"g-x1\"/>",
+    );
+  });
+
+  test("references to names that are not ids in the markup are left alone", () => {
+    expect(uniqueSvgIds('<path id="a" fill="url(#b)"/><use href="#c"/>', "-x1")).toBe('<path id="a-x1" fill="url(#b)"/><use href="#c"/>');
+  });
+
   test("no suffix or no ids: markup is returned as is", () => {
     expect(uniqueSvgIds('<path id="a" fill="url(#a)"/>', "")).toBe('<path id="a" fill="url(#a)"/>');
     expect(uniqueSvgIds('<path d="M0 0"/>', "-x1")).toBe('<path d="M0 0"/>');

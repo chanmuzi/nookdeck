@@ -261,17 +261,48 @@ export function resolveIcon(value: string | undefined): { kind: "icon"; name: st
 export const isIconName = (s: string | undefined): s is string => { const r = resolveIcon(s); return !!r && r.kind !== "text"; };
 
 /**
- * Appends `suffix` to every id in inline SVG markup and to the url(#id) / href="#id" references to it.
+ * Appends `suffix` to every id in inline SVG markup and to each reference to one of those ids:
+ * url(#id) in any quote form, href / xlink:href="#id" in either quote, and #id selectors inside <style>.
  * Brand marks carry fixed ids (gradients, masks, filters). When one mark is drawn more than once on a page the ids repeat,
  * and WebKit (iOS / iPadOS Safari) can then resolve url(#id) to nothing, which leaves only the mark's background
  * (Codex: a plain white square). Give each drawn copy its own suffix, stable across re-renders of that copy.
+ * Only names declared as an id are renamed, so colors such as #fff and references to missing ids are left alone.
+ * Safari 12 safe: no lookbehind, no matchAll.
  */
 export function uniqueSvgIds(markup: string, suffix: string): string {
-  if (!suffix || markup.indexOf("id=") < 0) return markup;
+  if (!suffix) return markup;
+  const idAttr = /(\sid\s*=\s*)(?:"([^"]*)"|'([^']*)')/g;
+  const ids: Record<string, true> = {};
+  let found = false;
+  for (let m = idAttr.exec(markup); m; m = idAttr.exec(markup)) {
+    const id = (m[2] !== undefined ? m[2] : m[3]!).trim();
+    if (id) { ids[id] = true; found = true; }
+  }
+  if (!found) return markup;
+  const known = (id: string) => Object.prototype.hasOwnProperty.call(ids, id.trim());
+  const ref = (q: string, id: string, whole: string, pre: string, post: string) =>
+    known(id) ? pre + q + "#" + id.trim() + suffix + q + post : whole;
+  const selectors = (css: string) => {
+    const parts = css.split(/([{}])/);
+    let out = "";
+    for (let i = 0; i < parts.length; i += 2) {
+      const next = parts[i + 1];
+      const text = parts[i]!;
+      out += (next === "{" ? text.replace(/#(-?[A-Za-z_][\w-]*)/g, (m, id) => (known(id) ? "#" + id + suffix : m)) : text) + (next === undefined ? "" : next);
+    }
+    return out;
+  };
   return markup
-    .replace(/(\s)id="([^"]+)"/g, (_m, sp, id) => sp + 'id="' + id + suffix + '"')
-    .replace(/url\(#([^)]+)\)/g, (_m, id) => "url(#" + id + suffix + ")")
-    .replace(/href="#([^"]+)"/g, (_m, id) => 'href="#' + id + suffix + '"');
+    .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi, (_m, open, css, close) => open + selectors(css) + close)
+    .replace(/url\(\s*(?:"\s*#([^"]*)"|'\s*#([^']*)'|#([^)"'\s]*))\s*\)/g, (m, dq, sq, bare) =>
+      dq !== undefined ? ref('"', dq, m, "url(", ")") : sq !== undefined ? ref("'", sq, m, "url(", ")") : ref("", bare, m, "url(", ")"))
+    .replace(/(\s(?:xlink:)?href\s*=\s*)(?:"\s*#([^"]*)"|'\s*#([^']*)')/g, (m, pre, dq, sq) =>
+      dq !== undefined ? ref('"', dq, m, pre, "") : ref("'", sq, m, pre, ""))
+    .replace(idAttr, (m, pre, dq, sq) => {
+      const q = dq !== undefined ? '"' : "'";
+      const id = (dq !== undefined ? dq : sq).trim();
+      return id ? pre + q + id + suffix + q : m;
+    });
 }
 
 /**
