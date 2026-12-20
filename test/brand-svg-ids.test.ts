@@ -26,6 +26,13 @@ describe("uniqueSvgIds", () => {
     );
   });
 
+  test("at-rule conditions and attribute selector values keep their colors even when an id has the same name", () => {
+    const body = '<style>@supports (color: #fff) { #p { fill: red } } path[fill="#fff"],#fff{opacity:1}</style><path id="fff"/><path id="p"/>';
+    expect(uniqueSvgIds(body, "-x1")).toBe(
+      '<style>@supports (color: #fff) { #p-x1 { fill: red } } path[fill="#fff"],#fff-x1{opacity:1}</style><path id="fff-x1"/><path id="p-x1"/>',
+    );
+  });
+
   test("references to names that are not ids in the markup are left alone", () => {
     expect(uniqueSvgIds('<path id="a" fill="url(#b)"/><use href="#c"/>', "-x1")).toBe('<path id="a-x1" fill="url(#b)"/><use href="#c"/>');
   });
