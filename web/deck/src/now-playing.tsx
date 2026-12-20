@@ -5,8 +5,8 @@ import { isMac } from './platform'
 import { Icon, iconStroke } from './icon'
 import { reducedMotion } from './knowns'
 import { crossfadeGains, easeOut } from './crossfade'
-import { clampPosition, clampVolume, coverFallback, coverGradient, fitLevels, formatTime, projectPosition, reconcilePosition, resolveLabels, spokenPosition, DEFAULT_LABELS, npVariant, npInlineVol, npCoverSize, npTallCover, npTallSnug, npTallXs, npCompactParts, npSquareCover, npSquareArtist, NP_PLAY_ROW, NP_TR_STEPS_W, NP_VOL_STEPS_W, VOL_HOLD, VOL_REPEAT, stepVolume, npCapsuleBadge, npMiniParts, NP_MINI_PLAY, pinnedMedia, progressOf, fitTextSize, type NowPlayingLabels } from './now-playing-utils'
-import type { Media, MediaCommand, Stats } from './types'
+import { clampPosition, clampVolume, coverFallback, coverGradient, fitLevels, formatTime, projectPosition, reconcilePosition, resolveLabels, spokenPosition, DEFAULT_LABELS, npVariant, npInlineVol, npCoverSize, npTallCover, npTallSnug, npTallXs, npCompactParts, npSquareCover, npSquareArtist, NP_PLAY_ROW, NP_TR_STEPS_W, NP_VOL_STEPS_W, VOL_HOLD, VOL_REPEAT, stepVolume, npCapsuleBadge, npMiniParts, NP_MINI_PLAY, pinnedMedia, artworkSpins, progressOf, fitTextSize, type NowPlayingLabels } from './now-playing-utils'
+import type { Media, MediaArtwork, MediaCommand, Stats } from './types'
 
 /**
  * Level bars: while playing they move with a decorative CSS equalizer (5 bars, own periods and negative delays, 25%-100% scaleY). The motion is NOT
@@ -141,11 +141,13 @@ interface Track {
 /**
  * The cover: an image, or a gradient made from the words. With no track a calm placeholder: a brand-tinted record (CSS rings on a soft
  * gradient) with a music note; `bare` leaves the note out when a play button sits on top. (now-playing.tsx: NowPlayingCover)
+ * `artwork` (item.media.artwork): disc (default) = a round record that spins while playing, still = the record without spinning,
+ * square = the artwork as it is, uncropped, with the tile's rounded corners.
  */
-function Cover(props: { track: Track | null; size: number; round: number; bare?: boolean; playing?: boolean }) {
+function Cover(props: { track: Track | null; size: number; round: number; bare?: boolean; playing?: boolean; artwork?: MediaArtwork }) {
   const st = { width: props.size + 'px', height: props.size + 'px', borderRadius: props.round + 'px' }
-  const disc = !!(props.track && props.track.cover)
-  const cls = 'pd-npc' + (disc ? ' pd-npc--disc' : '') + (disc && props.playing && !reducedMotion() ? ' pd-npc--spin' : '')
+  const disc = !!(props.track && props.track.cover) && props.artwork !== 'square'
+  const cls = 'pd-npc' + (disc ? ' pd-npc--disc' : '') + (disc && props.playing && artworkSpins(props.artwork) && !reducedMotion() ? ' pd-npc--spin' : '')
   if (!props.track) {
     return (
       <span class="pd-npc pd-npc--ph" style={st} aria-hidden="true">
@@ -215,6 +217,8 @@ export interface NowPlayingTileProps {
   last: Media | null
   /** Pinned player (item.media.app): show this player only, and nothing at all when another app is the one playing. */
   mediaApp?: string
+  /** item.media.artwork: disc (default) spins while playing, still = round and still, square = the artwork uncropped */
+  artwork?: MediaArtwork
   stats: Stats | null
   tw: number
   th: number
@@ -372,7 +376,8 @@ export function NowPlayingTile(props: NowPlayingTileProps) {
   const inlineVol = npInlineVol(variant, tw, th) && !!vol
   // kn-motion 1.3: one looping "playing" signal, never two. The artwork disc spins while playing; the level bars only stand in when
   // there is no artwork to spin (a generated cover), or when motion is reduced (then they are static bars, the pause icon says the rest)
-  const levelsOn = state === 'playing' && (!(track && track.cover) || reducedMotion())
+  // a still or square cover does not move either, so the level bars carry the signal then too
+  const levelsOn = state === 'playing' && (!(track && track.cover) || !artworkSpins(props.artwork) || reducedMotion())
 
   const PlayBtn = (size: number) => (
     <button type="button" class="pd-npl__play" style={{ width: size + 'px', height: size + 'px' }} aria-label={state === 'playing' ? (playing ? L.pause : L.play) : state === 'last' ? t('Resume') : tn('Play')} aria-pressed={state === 'playing' ? playing : undefined} disabled={pending} onClick={state === 'playing' ? onPlay : state === 'last' ? onResume : onOpen}>
@@ -455,18 +460,18 @@ export function NowPlayingTile(props: NowPlayingTileProps) {
     )
   const CoverX = (size: number, round: number) =>
     state !== 'playing' ? (
-      <Cover track={vt} size={size} round={round} playing={false} />
+      <Cover track={vt} size={size} round={round} artwork={props.artwork} playing={false} />
     ) : tr && g ? (
       <span class="pd-npx__cv" style={{ width: size + 'px', height: size + 'px' }}>
         <span class="pd-npx__lay" style={layer(0.35 + 0.65 * g.out, -8 * easeOut(trP), 0.92 + 0.08 * g.out)}>
-          <Cover track={tr.from} size={size} round={round} playing={playing} />
+          <Cover track={tr.from} size={size} round={round} artwork={props.artwork} playing={playing} />
         </span>
         <span class="pd-npx__lay" style={layer(0.2 + 0.8 * g.in, 8 * (1 - easeOut(trP)), 0.92 + 0.08 * g.in)}>
-          <Cover track={track} size={size} round={round} playing={playing} />
+          <Cover track={track} size={size} round={round} artwork={props.artwork} playing={playing} />
         </span>
       </span>
     ) : (
-      <Cover track={track} size={size} round={round} playing={playing} />
+      <Cover track={track} size={size} round={round} artwork={props.artwork} playing={playing} />
     )
 
   const Scrub = () => {

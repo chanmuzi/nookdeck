@@ -102,8 +102,8 @@ describe("Now Playing: design pass (kn-visual / kn-motion)", () => {
     expect(tsx).toContain("const TR_MS = 420");
     expect(tsx).not.toMatch(/0\.88 \+ 0\.12/);
   });
-  test("one looping playing signal: the level bars only stand in when there is no artwork disc to spin", () => {
-    expect(tsx).toContain("const levelsOn = state === 'playing' && (!(track && track.cover) || reducedMotion())");
+  test("one looping playing signal: the level bars only stand in when no artwork disc spins (no cover, a still or square cover, reduced motion)", () => {
+    expect(tsx).toContain("const levelsOn = state === 'playing' && (!(track && track.cover) || !artworkSpins(props.artwork) || reducedMotion())");
     expect(tsx).not.toContain("state === 'playing' ? <Levels");
   });
 });

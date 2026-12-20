@@ -299,3 +299,8 @@ export function pinnedMedia<T extends { app?: string }>(m: T | null | undefined,
   if (!pin) return m
   return (m.app ?? '').trim().toLowerCase() === pin ? m : null
 }
+
+/** item.media.artwork: only the default record (disc, or no choice) spins while playing; still and square stay put. */
+export function artworkSpins(artwork?: string): boolean {
+  return !artwork || artwork === 'disc'
+}

@@ -60,7 +60,10 @@ export const MEDIA_APP_SUGGESTIONS = ["Spotify", "Music", "Chrome", "Safari", "F
 /** widget 'nowplaying': pin the tile to one player (the name the reader reports, matched ignoring case). Missing = whichever player is playing. */
 export interface MediaOptions {
   app?: string;
+  /** disc (default) = round record that spins while playing, still = round without spinning, square = the artwork uncropped */
+  artwork?: MediaArtwork;
 }
+export type MediaArtwork = "disc" | "still" | "square";
 
 export type QuotaChart = "auto" | "bars" | "rings" | "gauge" | "meter" | "number" | "history";
 export const QUOTA_CHARTS: QuotaChart[] = ["auto", "bars", "rings", "gauge", "meter", "number", "history"];

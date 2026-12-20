@@ -56,7 +56,10 @@ export interface MetricOptions {
 /** widget 'nowplaying': pin the tile to one player. Missing = whichever player is playing. */
 export interface MediaOptions {
   app?: string
+  /** disc (default) = round record that spins while playing, still = round without spinning, square = the artwork uncropped */
+  artwork?: MediaArtwork
 }
+export type MediaArtwork = 'disc' | 'still' | 'square'
 
 export interface WeatherOptions {
   source?: 'auto' | 'hass' | 'open-meteo'

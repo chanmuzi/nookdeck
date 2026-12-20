@@ -159,7 +159,14 @@ export const MEDIA_APP_SUGGESTIONS = ["Spotify", "Music", "Chrome", "Safari", "F
  */
 export interface MediaOptions {
   app?: string;
+  /**
+   * How the album art is drawn. disc (default) = round record that spins while playing, still = the same round record without spinning,
+   * square = the artwork as it is (rounded corners, nothing cropped, no spinning).
+   */
+  artwork?: MediaArtwork;
 }
+export type MediaArtwork = "disc" | "still" | "square";
+export const MEDIA_ARTWORKS: MediaArtwork[] = ["disc", "still", "square"];
 
 /**
  * Clock widget looks. digital = big thin digits (default), flip = split-flap cards, analog = dial with hands,
@@ -932,6 +939,10 @@ function mediaOptions(v: any, where: string): MediaOptions | undefined {
     // eslint-disable-next-line no-control-regex
     if (app.length < 1 || app.length > 40 || /[\u0000-\u001f]/.test(app)) throw new Error(`${where}.app must be a player name of 1-40 characters`);
     out.app = app;
+  }
+  if (v.artwork !== undefined && v.artwork !== null) {
+    if (!MEDIA_ARTWORKS.includes(v.artwork)) throw new Error(`${where}.artwork must be one of ${MEDIA_ARTWORKS.join(", ")}`);
+    if (v.artwork !== "disc") out.artwork = v.artwork;
   }
   return Object.keys(out).length ? out : undefined;
 }

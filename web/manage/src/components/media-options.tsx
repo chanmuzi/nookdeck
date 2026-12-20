@@ -2,13 +2,14 @@ import { useId, useState } from "react";
 import { Field, Input } from "@/components/ui/knowns/input";
 import { Select } from "@/components/ui/knowns/select";
 import { t, useLanguage } from "@/lib/i18n";
-import { MEDIA_APP_SUGGESTIONS, type MediaOptions } from "@/types";
+import { MEDIA_APP_SUGGESTIONS, type MediaArtwork, type MediaOptions } from "@/types";
 
 const OTHER = "__other";
 
 /**
  * The Now playing widget's own player: automatic (whichever app is playing) or one pinned app. Any name the agent reports can be
  * pinned (Chrome, VLC, YouTube Music…), so the list is a shortcut and "Other" takes a name typed by hand.
+ * Album art: a spinning record (default), the same record standing still, or the square artwork uncropped.
  */
 export function MediaOptionsForm({ value, onChange }: { value: MediaOptions | undefined; onChange: (next: MediaOptions | undefined) => void }) {
   useLanguage();
@@ -17,10 +18,17 @@ export function MediaOptionsForm({ value, onChange }: { value: MediaOptions | un
   const app = (o.app ?? "").trim();
   const known = MEDIA_APP_SUGGESTIONS.find((n) => n.toLowerCase() === app.toLowerCase());
   const [other, setOther] = useState(!known && !!app);
-  const set = (next: string) => {
-    const name = next.trim();
-    onChange(name ? { ...o, app: name } : undefined);
+  const artwork: MediaArtwork = o.artwork ?? "disc";
+  // one option changes, the other stays; defaults are left out so an untouched tile keeps no media options at all
+  const update = (patch: MediaOptions) => {
+    const next = { ...o, ...patch };
+    const out: MediaOptions = {
+      ...(next.app ? { app: next.app } : {}),
+      ...(next.artwork && next.artwork !== "disc" ? { artwork: next.artwork } : {}),
+    };
+    onChange(Object.keys(out).length ? out : undefined);
   };
+  const set = (next: string) => update({ app: next.trim() || undefined });
   const choose = (next: string) => {
     if (next === OTHER) {
       setOther(true);
@@ -52,6 +60,22 @@ export function MediaOptionsForm({ value, onChange }: { value: MediaOptions | un
           <Input id={`${uid}-name`} value={app} onChange={(e) => set(e.target.value)} placeholder="Chrome" autoComplete="off" />
         </Field>
       )}
+      <Field
+        label={t("Album art")}
+        id={`${uid}-artwork`}
+        hint={artwork === "disc" ? t("A round record that turns while music plays.") : artwork === "still" ? t("A round record that stays still.") : t("The whole artwork, square, without turning.")}
+      >
+        <Select
+          id={`${uid}-artwork`}
+          value={artwork}
+          onChange={(e) => update({ artwork: e.target.value as MediaArtwork })}
+          options={[
+            { value: "disc", label: t("Spinning record") },
+            { value: "still", label: t("Still record") },
+            { value: "square", label: t("Square cover") },
+          ]}
+        />
+      </Field>
     </div>
   );
 }
