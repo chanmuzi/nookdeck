@@ -43,6 +43,18 @@ describe("uniqueSvgIds", () => {
     expect(uniqueSvgIds(body, "-x1")).toBe("<style>/* note */ @supports (color: #fff) { #p-x1 { fill: red } }</style><path id=\"fff-x1\"/><path id=\"p-x1\"/>");
   });
 
+  test("[href] attribute selectors follow the element they point at, other attribute values stay", () => {
+    const body = `<style>use[href="#p"],use[xlink|href='#p']{fill:red} path[fill="#p"]{opacity:1}</style><defs><path id="p"/></defs><use href="#p"/>`;
+    expect(uniqueSvgIds(body, "-x1")).toBe(
+      `<style>use[href="#p-x1"],use[xlink|href='#p-x1']{fill:red} path[fill="#p"]{opacity:1}</style><defs><path id="p-x1"/></defs><use href="#p-x1"/>`,
+    );
+  });
+
+  test("a quoted attribute value containing ] is kept whole", () => {
+    const body = '<style>path[data-label="]#fff"]{fill:red}</style><path id="fff"/>';
+    expect(uniqueSvgIds(body, "-x1")).toBe('<style>path[data-label="]#fff"]{fill:red}</style><path id="fff-x1"/>');
+  });
+
   test("references to names that are not ids in the markup are left alone", () => {
     expect(uniqueSvgIds('<path id="a" fill="url(#b)"/><use href="#c"/>', "-x1")).toBe('<path id="a-x1" fill="url(#b)"/><use href="#c"/>');
   });

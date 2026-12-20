@@ -282,6 +282,11 @@ export function uniqueSvgIds(markup: string, suffix: string): string {
   const known = (id: string) => Object.prototype.hasOwnProperty.call(ids, id.trim());
   const ref = (q: string, id: string, whole: string, pre: string, post: string) =>
     known(id) ? pre + q + "#" + id.trim() + suffix + q + post : whole;
+  // [href="#p"] / [xlink|href="#p"] point at an element and follow its rename; any other value ([fill="#fff"]) is left alone
+  const attrSelector = (m: string) =>
+    /^\[\s*(?:[\w-]*\|)?(?:xlink\\:)?href\s*[~|^$*]?=/i.test(m)
+      ? m.replace(/(["'])\s*#([^"']*)\1/, (q0, q, id) => (known(id) ? q + "#" + id.trim() + suffix + q : q0))
+      : m;
   const selectors = (css: string) => {
     const parts = css.split(/([{}])/);
     let out = "";
@@ -293,7 +298,7 @@ export function uniqueSvgIds(markup: string, suffix: string): string {
       const cut = next === "{" ? text.lastIndexOf(";") + 1 : 0;
       const sel = text.slice(cut);
       const selector = next === "{" && sel.replace(/\/\*[\s\S]*?\*\//g, "").trim().charAt(0) !== "@";
-      out += text.slice(0, cut) + (selector ? sel.replace(/\[[^\]]*\]|#(-?[A-Za-z_][\w-]*)/g, (m, id) => (id && known(id) ? "#" + id + suffix : m)) : sel) + (next === undefined ? "" : next);
+      out += text.slice(0, cut) + (selector ? sel.replace(/\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|#(-?[A-Za-z_][\w-]*)/g, (m, id) => (id ? (known(id) ? "#" + id + suffix : m) : attrSelector(m))) : sel) + (next === undefined ? "" : next);
     }
     return out;
   };
