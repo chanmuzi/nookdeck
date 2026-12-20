@@ -69,6 +69,13 @@ describe("uniqueSvgIds", () => {
     );
   });
 
+  test("an end test on href gets the suffix, contains and prefix tests still match the renamed value", () => {
+    const body = '<style>use[href$="#p"]{fill:red} use[href*="#p"],use[href|="#p"]{opacity:1}</style><path id="p"/><use href="#p"/>';
+    expect(uniqueSvgIds(body, "-x1")).toBe(
+      '<style>use[href$="#p-x1"]{fill:red} use[href*="#p"],use[href|="#p"]{opacity:1}</style><path id="p-x1"/><use href="#p-x1"/>',
+    );
+  });
+
   test("braces and ; inside comments or quoted values do not split the sheet", () => {
     const braces = "<style>/* } */ @supports (color: #fff) { #p { fill: red } }</style><path id=\"fff\"/><path id=\"p\"/>";
     expect(uniqueSvgIds(braces, "-x1")).toBe("<style>/* } */ @supports (color: #fff) { #p-x1 { fill: red } }</style><path id=\"fff-x1\"/><path id=\"p-x1\"/>");

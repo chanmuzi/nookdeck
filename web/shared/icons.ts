@@ -282,12 +282,16 @@ export function uniqueSvgIds(markup: string, suffix: string): string {
   const known = (id: string) => Object.prototype.hasOwnProperty.call(ids, id.trim());
   const ref = (q: string, id: string, whole: string, pre: string, post: string) =>
     known(id) ? pre + q + "#" + id.trim() + suffix + q + post : whole;
-  // [href="#p"], [xlink|href="#p"], [*|href="#p"] point at one element and follow its rename. Only exact matches (= and ~=) do:
-  // a prefix or substring test ([href^="#p"]) keeps its value, and so does any other attribute ([fill="#fff"]).
-  const attrSelector = (m: string) =>
-    /^\[\s*(?:(?:[\w-]*|\*)\|)?(?:xlink\\:)?href\s*~?=/i.test(m)
-      ? m.replace(/(["'])\s*#([^"']*)\1/, (q0, q, id) => (known(id) ? q + "#" + id.trim() + suffix + q : q0))
-      : m;
+  // [href="#p"], [xlink|href="#p"], [*|href="#p"] point at one element and follow its rename (= and ~=). Every renamed reference now ends
+  // with the suffix, so an end test ([href$="#p"]) gets it too; ^=, |= and *= still match the renamed value and keep theirs.
+  // Any other attribute ([fill="#fff"]) is left alone.
+  const attrSelector = (m: string) => {
+    const op = /^\[\s*(?:(?:[\w-]*|\*)\|)?(?:xlink\\:)?href\s*([~|^$*]?)=/i.exec(m);
+    if (!op) return m;
+    if (op[1] === "$") return m.replace(/(["'])([^"']+)\1/, (_q0, q, v) => q + v + suffix + q);
+    if (op[1] !== "" && op[1] !== "~") return m;
+    return m.replace(/(["'])\s*#([^"']*)\1/, (q0, q, id) => (known(id) ? q + "#" + id.trim() + suffix + q : q0));
+  };
   const renameSelector = (sel: string) =>
     sel.replace(/\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|#(-?[A-Za-z_][\w-]*)/g, (m, id) => (id ? (known(id) ? "#" + id + suffix : m) : attrSelector(m)));
   // Comments and quoted strings are read as single tokens: the braces and ";" that split the sheet are looked for in a copy where they
