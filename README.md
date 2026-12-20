@@ -261,8 +261,8 @@ In **Manage › AI**, two separate switches install hooks into `~/.claude/settin
 If no phone answers in time, Claude Code asks in the terminal as usual. For Codex, the permission hook goes into
 `~/.codex/hooks.json`.
 
-Quotas are read-only: Nookdeck reads the sign-in Claude Code already stored (never refreshes it), Codex's local
-session files and Antigravity's local server. See [PRIVACY.md](PRIVACY.md) for every outbound connection. The app sends no telemetry; only the installer and the website count installs (anonymous, opt out with `NOOKDECK_NO_ANALYTICS=1`, see [Install statistics](PRIVACY.md#install-statistics-website-and-installer)).
+Quotas are read-only: Nookdeck reads the sign-in Claude Code already stored (never refreshes it), asks the Codex CLI
+(`codex app-server`, falling back to Codex's local session files) and reads Antigravity's local server. See [PRIVACY.md](PRIVACY.md) for every outbound connection. The app sends no telemetry; only the installer and the website count installs (anonymous, opt out with `NOOKDECK_NO_ANALYTICS=1`, see [Install statistics](PRIVACY.md#install-statistics-website-and-installer)).
 
 ## Permissions
 
