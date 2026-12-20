@@ -33,6 +33,16 @@ describe("uniqueSvgIds", () => {
     );
   });
 
+  test("a selector after a statement at-rule (@namespace ...;) is still renamed, the at-rule text is kept", () => {
+    const body = '<style>@namespace s "http://www.w3.org/2000/svg"; s|path#p{fill:red}</style><path id="p"/>';
+    expect(uniqueSvgIds(body, "-x1")).toBe('<style>@namespace s "http://www.w3.org/2000/svg"; s|path#p-x1{fill:red}</style><path id="p-x1"/>');
+  });
+
+  test("a comment before an at-rule does not turn its condition into a selector", () => {
+    const body = "<style>/* note */ @supports (color: #fff) { #p { fill: red } }</style><path id=\"fff\"/><path id=\"p\"/>";
+    expect(uniqueSvgIds(body, "-x1")).toBe("<style>/* note */ @supports (color: #fff) { #p-x1 { fill: red } }</style><path id=\"fff-x1\"/><path id=\"p-x1\"/>");
+  });
+
   test("references to names that are not ids in the markup are left alone", () => {
     expect(uniqueSvgIds('<path id="a" fill="url(#b)"/><use href="#c"/>', "-x1")).toBe('<path id="a-x1" fill="url(#b)"/><use href="#c"/>');
   });

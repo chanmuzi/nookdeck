@@ -177,9 +177,12 @@ export function uniqueSvgIds(markup: string, suffix: string): string {
     for (let i = 0; i < parts.length; i += 2) {
       const next = parts[i + 1];
       const text = parts[i]!;
-      // a selector list only: at-rule preludes (@supports (color: #fff)) and [attr="#fff"] values are not ids
-      const selector = next === "{" && text.trim().charAt(0) !== "@";
-      out += (selector ? text.replace(/\\[[^\\]]*\\]|#(-?[A-Za-z_][\\w-]*)/g, (m, id) => (id && known(id) ? "#" + id + suffix : m)) : text) + (next === undefined ? "" : next);
+      // a selector list only: at-rule preludes (@supports (color: #fff)) and [attr="#fff"] values are not ids. Statement at-rules
+      // ending in ";" (@namespace) are kept as they are and the selector after them is still read; comments do not count.
+      const cut = next === "{" ? text.lastIndexOf(";") + 1 : 0;
+      const sel = text.slice(cut);
+      const selector = next === "{" && sel.replace(/\\/\\*[\\s\\S]*?\\*\\//g, "").trim().charAt(0) !== "@";
+      out += text.slice(0, cut) + (selector ? sel.replace(/\\[[^\\]]*\\]|#(-?[A-Za-z_][\\w-]*)/g, (m, id) => (id && known(id) ? "#" + id + suffix : m)) : sel) + (next === undefined ? "" : next);
     }
     return out;
   };
