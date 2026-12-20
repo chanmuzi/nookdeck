@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { open, readdir, stat } from "node:fs/promises";
 import { clampPercent, safeHome, windowLabel, type ProviderQuota, type QuotaWindow } from "./types";
 import { t } from "../i18n";
+import { readCodexLiveRateLimits } from "./codex-rpc";
 
 /** Codex home. Overridable for tests: NOOKDECK_CODEX_DIR, then CODEX_HOME. */
 export function codexDir(): string {
@@ -113,15 +114,25 @@ export function toQuotaWindows(ev: RateLimitEvent, now: number): QuotaWindow[] {
   });
 }
 
-export async function fetchCodexQuota(dir = codexDir(), now = Date.now()): Promise<ProviderQuota> {
-  let best: RateLimitEvent | null = null;
-  try {
-    for (const { file } of await recentCodexFiles(dir, 6)) {
-      const ev = parseLatestRateLimits(await tailText(file).catch(() => ""));
-      if (ev && (!best || ev.at > best.at)) best = ev;
+/**
+ * Codex usage for one Codex home: asked live of the Codex CLI first (codex-rpc.ts), else the newest `rate_limits` record
+ * in its session files (older Codex versions, or no CLI that Nookdeck can start).
+ */
+export async function fetchCodexQuota(
+  dir = codexDir(),
+  now = Date.now(),
+  live: (dir: string, now: number) => Promise<RateLimitEvent | null> = readCodexLiveRateLimits,
+): Promise<ProviderQuota> {
+  let best: RateLimitEvent | null = await live(dir, now).catch(() => null);
+  if (!best) {
+    try {
+      for (const { file } of await recentCodexFiles(dir, 6)) {
+        const ev = parseLatestRateLimits(await tailText(file).catch(() => ""));
+        if (ev && (!best || ev.at > best.at)) best = ev;
+      }
+    } catch {
+      // unreadable: report below
     }
-  } catch {
-    // unreadable: report below
   }
   if (!best) return { id: "codex", name: "Codex", windows: [], error: t("No Codex quota data yet (use Codex once on this computer)"), updatedAt: now };
   const plan = best.plan ? best.plan[0]!.toUpperCase() + best.plan.slice(1) : undefined;

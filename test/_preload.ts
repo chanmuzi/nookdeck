@@ -27,6 +27,7 @@ process.env.XDG_STATE_HOME = join(sandbox, "xdg-state");
 process.env.NOOKDECK_OPENCODE_CONFIG_DIR = join(sandbox, "opencode-config");
 process.env.NOOKDECK_OPENCODE = join(sandbox, "no-such-opencode"); // `opencode --version` never runs the real one
 process.env.NOOKDECK_GROK = join(sandbox, "no-such-grok");
+process.env.NOOKDECK_CODEX = join(sandbox, "no-such-codex"); // the live Codex quota never starts the real `codex app-server`
 
 const real = homedir();
 const norm = (p: string): string => (process.platform === "win32" ? p.toLowerCase() : p);
