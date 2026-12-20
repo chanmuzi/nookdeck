@@ -295,9 +295,11 @@ export function uniqueSvgIds(markup: string, suffix: string): string {
       const text = parts[i]!;
       // a selector list only: at-rule preludes (@supports (color: #fff)) and [attr="#fff"] values are not ids. Statement at-rules
       // ending in ";" (@namespace) are kept as they are and the selector after them is still read; comments do not count.
-      const cut = next === "{" ? text.lastIndexOf(";") + 1 : 0;
+      // the statement boundary is looked for with comments and quoted strings blanked out (same length), so a ";" inside them does not count
+      const plain = next === "{" ? text.replace(/\/\*[\s\S]*?\*\/|"[^"]*"|'[^']*'/g, (m) => " ".repeat(m.length)) : "";
+      const cut = next === "{" ? plain.lastIndexOf(";") + 1 : 0;
       const sel = text.slice(cut);
-      const selector = next === "{" && sel.replace(/\/\*[\s\S]*?\*\//g, "").trim().charAt(0) !== "@";
+      const selector = next === "{" && plain.slice(cut).trim().charAt(0) !== "@";
       out += text.slice(0, cut) + (selector ? sel.replace(/\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|#(-?[A-Za-z_][\w-]*)/g, (m, id) => (id ? (known(id) ? "#" + id + suffix : m) : attrSelector(m))) : sel) + (next === undefined ? "" : next);
     }
     return out;

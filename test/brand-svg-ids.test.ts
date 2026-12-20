@@ -55,6 +55,13 @@ describe("uniqueSvgIds", () => {
     expect(uniqueSvgIds(body, "-x1")).toBe('<style>path[data-label="]#fff"]{fill:red}</style><path id="fff-x1"/>');
   });
 
+  test("a ; inside a comment or a quoted value is not a statement boundary", () => {
+    const comment = "<style>/* note; */ @supports (color: #fff) { #p { fill: red } }</style><path id=\"fff\"/><path id=\"p\"/>";
+    expect(uniqueSvgIds(comment, "-x1")).toBe("<style>/* note; */ @supports (color: #fff) { #p-x1 { fill: red } }</style><path id=\"fff-x1\"/><path id=\"p-x1\"/>");
+    const quoted = '<style>[data-note="a;#p"]#p{fill:red}</style><path id="p" data-note="a;#p"/>';
+    expect(uniqueSvgIds(quoted, "-x1")).toBe('<style>[data-note="a;#p"]#p-x1{fill:red}</style><path id="p-x1" data-note="a;#p"/>');
+  });
+
   test("references to names that are not ids in the markup are left alone", () => {
     expect(uniqueSvgIds('<path id="a" fill="url(#b)"/><use href="#c"/>', "-x1")).toBe('<path id="a-x1" fill="url(#b)"/><use href="#c"/>');
   });
