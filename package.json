@@ -1,6 +1,6 @@
 {
   "name": "nookdeck",
-  "version": "0.7.8",
+  "version": "0.7.9",
   "description": "Turn any phone into a Stream Deck-style control panel for your computer. Web-based, no app install.",
   "license": "MIT",
   "type": "module",

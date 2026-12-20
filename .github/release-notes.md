@@ -1,3 +1,11 @@
+## Nookdeck 0.7.9
+
+Upgrading: use **Install and restart** in the app, run the install command below again, or `nookdeck update`.
+
+### Fixed
+
+- **Weather city search respects UI language** (thanks to @raulmouzo, #23). Open-Meteo geocoding now uses the active UI language instead of hardcoded Vietnamese, so country names match your selected interface language.
+
 ## Nookdeck 0.7.8
 
 Upgrading: use **Install and restart** in the app, run the install command below again, or `nookdeck update`.
