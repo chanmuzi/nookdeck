@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { getLanguage, setLanguage } from "../src/i18n";
 import { WeatherService, parseAirQuality, parseHassWeather, parseOpenMeteo, wmo } from "../src/weather";
 
 const om = (temp = 30) => ({
@@ -166,11 +167,20 @@ describe("WeatherService", () => {
     expect("aqi" in d.now).toBe(false);
   });
   test("geocode", async () => {
-    const r = rig();
-    expect(await r.svc.geocode("Hanoi")).toEqual([{ name: "Hanoi", lat: 21.0, lon: 105.8, country: "Vietnam", admin: "Hanoi" }]);
-    expect(r.urls[0]).toContain("language=vi");
-    expect(await r.svc.geocode("a")).toEqual([]);
-    expect(r.urls.length).toBe(1);
+    const prev = getLanguage();
+    try {
+      setLanguage("en");
+      const r = rig();
+      expect(await r.svc.geocode("Hanoi")).toEqual([{ name: "Hanoi", lat: 21.0, lon: 105.8, country: "Vietnam", admin: "Hanoi" }]);
+      expect(r.urls[0]).toContain("language=en");
+      setLanguage("vi");
+      await r.svc.geocode("Murcia");
+      expect(r.urls[1]).toContain("language=vi");
+      expect(await r.svc.geocode("a")).toEqual([]);
+      expect(r.urls.length).toBe(2);
+    } finally {
+      setLanguage(prev);
+    }
   });
 
 describe("auto: Home Assistant connected after the agent started", () => {

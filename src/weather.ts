@@ -1,6 +1,6 @@
 import type { WeatherOptions } from "./automation";
 import type { HassLike, HassWeather } from "./automation-types";
-import { t } from "./i18n";
+import { getLanguage, t } from "./i18n";
 import { convertTemp, tempUnitOf, type TempUnit } from "./temperature";
 
 export const WEATHER_TTL_MS = 15 * 60_000;
@@ -299,7 +299,7 @@ export class WeatherService {
   async geocode(query: string): Promise<GeoPlace[]> {
     const q = query.trim();
     if (q.length < 2) return [];
-    const res = await this.doFetch(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: q.slice(0, 80), count: "6", language: "vi", format: "json" })}`);
+    const res = await this.doFetch(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: q.slice(0, 80), count: "6", language: getLanguage(), format: "json" })}`);
     if (!res.ok) throw new Error(t("geocoding returned {status}", { status: res.status }));
     const j: any = await res.json();
     return (j.results ?? []).map((r: any) => ({ name: String(r.name), lat: Number(r.latitude), lon: Number(r.longitude), ...(r.country ? { country: String(r.country) } : {}), ...(r.admin1 ? { admin: String(r.admin1) } : {}) }));
